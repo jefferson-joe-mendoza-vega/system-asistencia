@@ -24,7 +24,7 @@
 <div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
   <AdminHeader title="Horarios" subtitle="Gestión de turnos y jornadas laborales" />
 
-  <div id="pc" class="p-5 pb-24 lg:pb-8 space-y-5" style="display:block !important">
+  <div class="p-5 pb-24 lg:pb-8 space-y-5">
 
     <!-- Toolbar -->
     <div class="flex justify-between items-center">

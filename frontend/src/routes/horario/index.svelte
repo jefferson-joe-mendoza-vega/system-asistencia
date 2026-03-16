@@ -9,7 +9,7 @@
   import BottomNav from '../../lib/BottomNav.svelte'
 </script>
 
-<div class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row min-h-screen font-manrope font-[Manrope]">
+<div class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row min-h-screen font-manrope font-[Manrope] w-full">
 
   <Sidebar active="/horario" />
 

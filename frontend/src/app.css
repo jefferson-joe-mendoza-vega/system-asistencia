@@ -2,11 +2,22 @@
    ESTILOS GLOBALES - Portal de Asistencia
    ============================================= */
 
-body { min-height: 100dvh; font-family: 'Inter', sans-serif; }
+body { min-height: 100dvh; width: 100%; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  width: 100%;
+}
 
 /* ---------- LAYOUT DESKTOP ---------- */
 @media (min-width: 1024px) {
   body { display: flex; overflow: hidden; }
+  
+  #app {
+    display: contents;
+  }
 
   #sidebar {
     display: flex;

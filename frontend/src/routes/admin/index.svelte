@@ -39,7 +39,7 @@
 <div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
   <AdminHeader title="Dashboard" subtitle="Resumen general del sistema de asistencia" />
 
-  <div id="pc" class="p-5 pb-24 lg:pb-5 space-y-6">
+  <div class="p-5 pb-24 lg:pb-5 space-y-6">
 
     <!-- KPIs -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">

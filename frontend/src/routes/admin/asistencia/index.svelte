@@ -37,7 +37,7 @@
 <div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
   <AdminHeader title="Asistencia" subtitle="Registro global de todos los empleados" />
 
-  <div id="pc" class="p-5 pb-24 lg:pb-8 space-y-5" style="display:block !important">
+  <div class="p-5 pb-24 lg:pb-8 space-y-5">
 
     <!-- Filtros -->
     <div class="flex flex-col sm:flex-row gap-3">
