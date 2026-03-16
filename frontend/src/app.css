@@ -1,0 +1,67 @@
+/* =============================================
+   ESTILOS GLOBALES - Portal de Asistencia
+   ============================================= */
+
+body { min-height: 100dvh; font-family: 'Inter', sans-serif; }
+
+/* ---------- LAYOUT DESKTOP ---------- */
+@media (min-width: 1024px) {
+  body { display: flex; overflow: hidden; }
+
+  #sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 240px;
+    min-width: 240px;
+    height: 100dvh;
+    position: fixed;
+    left: 0; top: 0;
+    z-index: 40;
+    border-right: 1px solid rgba(148,163,184,0.12);
+  }
+
+  #main-wrapper {
+    margin-left: 240px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  /* sidebar links */
+  .sl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background .15s, color .15s;
+    color: #64748b;
+  }
+  .sl.active  { background: rgba(19,99,236,0.12); color: #1363ec; }
+  .sl:hover:not(.active) { background: rgba(148,163,184,0.08); color: #334155; }
+
+  /* header visibility */
+  #dh  { display: flex !important; }
+  #mh, #bn { display: none !important; }
+
+  /* page content grid */
+  #pc {
+    display: grid !important;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    padding: 24px 28px;
+    align-items: start;
+  }
+}
+
+/* ---------- LAYOUT MOBILE ---------- */
+@media (max-width: 1023px) {
+  #sidebar, #dh { display: none !important; }
+  #mh, #bn      { display: flex !important; }
+  #pc            { display: block; padding: 0 16px 96px; }
+}
