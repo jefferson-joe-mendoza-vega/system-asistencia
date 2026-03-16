@@ -5,36 +5,44 @@ import { ok }                from '../../common/utils/response.js'
 export class AsistenciaController {
   constructor(db) { this.svc = new AsistenciaService(db) }
 
-  async listar(request) {
-    const url    = new URL(request.url)
-    const filtros = {
+  /* GET /api/asistencia/eventos */
+  async listarEventos(request) {
+    const url = new URL(request.url)
+    return ok(await this.svc.listarEventos({
       empleado_id: url.searchParams.get('empleado_id') ?? undefined,
-      fecha:       url.searchParams.get('fecha')       ?? undefined,
-      estado:      url.searchParams.get('estado')      ?? undefined,
+      tipo_evento: url.searchParams.get('tipo_evento') ?? undefined,
+      desde:       url.searchParams.get('desde')       ?? undefined,
+      hasta:       url.searchParams.get('hasta')       ?? undefined,
       page:        Number(url.searchParams.get('page')  ?? 1),
-      limit:       Number(url.searchParams.get('limit') ?? 50),
-    }
-    return ok(await this.svc.listar(filtros))
+      limit:       Number(url.searchParams.get('limit') ?? 100),
+    }))
   }
 
-  async obtener(request, { params }) {
-    return ok(await this.svc.obtener(Number(params.id)))
+  /* GET /api/asistencia/eventos/:id */
+  async obtenerEvento(request, { params }) {
+    return ok(await this.svc.obtenerEvento(params.id))
   }
 
-  async registrarEntrada(request) {
+  /**
+   * POST /api/asistencia/eventos
+   * Body: { empleado_id, tipo_evento, confianza?, dispositivo_id?, latitud?, longitud?, precision_gps? }
+   * Llamado desde el escáner facial tras reconocer el rostro.
+   */
+  async registrarEvento(request) {
     const body = await request.json()
-    return ok(await this.svc.registrarEntrada(body), 201)
+    return ok(await this.svc.registrarEvento(body), 201)
   }
 
-  async registrarSalida(request) {
-    const { empleado_id } = await request.json()
-    return ok(await this.svc.registrarSalida(Number(empleado_id)))
-  }
-
-  async resumenMensual(request, { params }) {
-    const url  = new URL(request.url)
-    const mes  = url.searchParams.get('mes')  ?? new Date().getMonth() + 1
-    const anio = url.searchParams.get('anio') ?? new Date().getFullYear()
-    return ok(await this.svc.resumenMensual(Number(params.id), mes, anio))
+  /* GET /api/asistencia/resumen */
+  async listarResumen(request) {
+    const url = new URL(request.url)
+    return ok(await this.svc.listarResumen({
+      empleado_id: url.searchParams.get('empleado_id') ?? undefined,
+      estado:      url.searchParams.get('estado')      ?? undefined,
+      desde:       url.searchParams.get('desde')       ?? undefined,
+      hasta:       url.searchParams.get('hasta')       ?? undefined,
+      page:        Number(url.searchParams.get('page')  ?? 1),
+      limit:       Number(url.searchParams.get('limit') ?? 100),
+    }))
   }
 }

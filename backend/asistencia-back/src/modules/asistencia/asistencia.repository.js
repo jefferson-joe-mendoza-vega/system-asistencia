@@ -1,72 +1,80 @@
 // modules/asistencia/asistencia.repository.js
-import { AsistenciaModel } from './asistencia.model.js'
+import { EventoModel, ResumenModel } from './asistencia.model.js'
 
 export class AsistenciaRepository {
   constructor(db) { this.db = db }
 
-  async findAll({ empleado_id, fecha, estado, limit = 50, page = 1 } = {}) {
-    let query = this.db
-      .from(AsistenciaModel.TABLE)
-      .select('*, empleados(nombre, apellido)')
-      .order('fecha', { ascending: false })
+  // ── EVENTOS ────────────────────────────────────────────────────────────────
+
+  async findEventos({ empleado_id, tipo_evento, desde, hasta, limit = 100, page = 1 } = {}) {
+    let q = this.db
+      .from(EventoModel.TABLE)
+      .select('*, empleados(nombre)')
+      .order('fecha_hora', { ascending: false })
       .range((page - 1) * limit, page * limit - 1)
 
-    if (empleado_id) query = query.eq('empleado_id', empleado_id)
-    if (fecha)       query = query.eq('fecha', fecha)
-    if (estado)      query = query.eq('estado', estado)
+    if (empleado_id)  q = q.eq('empleado_id',  empleado_id)
+    if (tipo_evento)  q = q.eq('tipo_evento',  tipo_evento)
+    if (desde)        q = q.gte('fecha_hora',  desde)
+    if (hasta)        q = q.lte('fecha_hora',  hasta)
 
-    const { data, error } = await query
+    const { data, error } = await q
     if (error) throw error
     return data
   }
 
-  async findById(id) {
-    const { data, error } = await this.db.from(AsistenciaModel.TABLE).select('*').eq('id', id).single()
+  async findEventoById(id) {
+    const { data, error } = await this.db
+      .from(EventoModel.TABLE).select('*').eq('id', id).single()
     if (error && error.code !== 'PGRST116') throw error
     return data
   }
 
-  async findByEmpleadoYFecha(empleado_id, fecha) {
+  /**
+   * Registra un evento de entrada o salida.
+   * Llamado desde el escáner facial con el resultado del reconocimiento.
+   */
+  async registrarEvento({ empleado_id, tipo_evento, confianza, dispositivo_id, latitud, longitud, precision_gps }) {
+    const { data, error } = await this.db
+      .from(EventoModel.TABLE)
+      .insert({
+        empleado_id,
+        tipo_evento,
+        fecha_hora:    new Date().toISOString(),
+        confianza:     confianza     ?? null,
+        dispositivo_id: dispositivo_id ?? 'worker_device',
+        latitud:       latitud       ?? null,
+        longitud:      longitud      ?? null,
+        precision_gps: precision_gps ?? null,
+      })
+      .select().single()
+    if (error) throw error
+    return data
+  }
+
+  // ── RESUMEN ────────────────────────────────────────────────────────────────
+
+  async findResumen({ empleado_id, desde, hasta, estado, limit = 100, page = 1 } = {}) {
+    let q = this.db
+      .from(ResumenModel.TABLE)
+      .select('*, empleados(nombre)')
+      .order('fecha', { ascending: false })
+      .range((page - 1) * limit, page * limit - 1)
+
+    if (empleado_id) q = q.eq('empleado_id', empleado_id)
+    if (estado)      q = q.eq('estado',      estado)
+    if (desde)       q = q.gte('fecha',      desde)
+    if (hasta)       q = q.lte('fecha',      hasta)
+
+    const { data, error } = await q
+    if (error) throw error
+    return data
+  }
+
+  async findResumenByEmpleadoFecha(empleado_id, fecha) {
     const { data } = await this.db
-      .from(AsistenciaModel.TABLE).select('*')
+      .from(ResumenModel.TABLE).select('*')
       .eq('empleado_id', empleado_id).eq('fecha', fecha).maybeSingle()
     return data
-  }
-
-  async registrarEntrada(payload) {
-    const { data, error } = await this.db.from(AsistenciaModel.TABLE).insert(payload).select().single()
-    if (error) throw error
-    return data
-  }
-
-  async registrarSalida(id, hora_salida) {
-    const { data, error } = await this.db
-      .from(AsistenciaModel.TABLE).update({ hora_salida }).eq('id', id).select().single()
-    if (error) throw error
-    return data
-  }
-
-  async update(id, payload) {
-    const { data, error } = await this.db
-      .from(AsistenciaModel.TABLE).update(payload).eq('id', id).select().single()
-    if (error) throw error
-    return data
-  }
-
-  async getResumenEmpleado(empleado_id, mes, anio) {
-    // Filtramos por mes/año usando between en Supabase
-    const desde = `${anio}-${String(mes).padStart(2,'0')}-01`
-    const hasta  = `${anio}-${String(mes).padStart(2,'0')}-31`
-    const { data, error } = await this.db
-      .from(AsistenciaModel.TABLE).select('estado')
-      .eq('empleado_id', empleado_id)
-      .gte('fecha', desde).lte('fecha', hasta)
-    if (error) throw error
-
-    // Agrupamos en JS (Supabase no tiene GROUP BY directo en client)
-    return data.reduce((acc, r) => {
-      acc[r.estado] = (acc[r.estado] ?? 0) + 1
-      return acc
-    }, {})
   }
 }

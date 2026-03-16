@@ -1,32 +1,19 @@
 // modules/empleados/empleados.model.js
-// Representación de un Empleado en D1 (SQLite)
+// Refleja la tabla real de Supabase
 
 export const EmpleadoModel = {
   TABLE: 'empleados',
 
   /**
-   * Columnas esperadas en la tabla:
-   * - id          INTEGER PRIMARY KEY AUTOINCREMENT
-   * - nombre      TEXT NOT NULL
-   * - apellido    TEXT NOT NULL
-   * - email       TEXT UNIQUE NOT NULL
-   * - cargo       TEXT
-   * - departamento TEXT
-   * - activo      INTEGER DEFAULT 1  (1 = activo, 0 = inactivo)
-   * - created_at  TEXT DEFAULT CURRENT_TIMESTAMP
-   */
-  columns: ['id', 'nombre', 'apellido', 'email', 'cargo', 'departamento', 'activo', 'created_at'],
-
-  /**
-   * Valida que el objeto tenga los campos mínimos requeridos.
-   * @param {object} data
-   * @returns {{ ok: boolean, errors: string[] }}
+   * Columnas reales:
+   * - id         uuid  PRIMARY KEY (generado por Supabase)
+   * - nombre     varchar NOT NULL
+   * - activo     boolean DEFAULT true
+   * - creado_en  timestamp DEFAULT now()
    */
   validate(data) {
     const errors = []
-    if (!data.nombre)   errors.push('nombre es requerido')
-    if (!data.apellido) errors.push('apellido es requerido')
-    if (!data.email)    errors.push('email es requerido')
+    if (!data.nombre || data.nombre.trim() === '') errors.push('nombre es requerido')
     return { ok: errors.length === 0, errors }
   }
 }

@@ -1,33 +1,46 @@
 // modules/asistencia/asistencia.model.js
-// Representación de un registro de Asistencia en D1
+// Refleja las tablas reales: eventos_asistencia + resumen_asistencia
 
-export const AsistenciaModel = {
-  TABLE: 'asistencia',
+export const EventoModel = {
+  TABLE: 'eventos_asistencia',
 
   /**
-   * Columnas esperadas en la tabla:
-   * - id              INTEGER PRIMARY KEY AUTOINCREMENT
-   * - empleado_id     INTEGER NOT NULL (FK → empleados.id)
-   * - fecha           TEXT NOT NULL (ISO 8601: YYYY-MM-DD)
-   * - hora_entrada    TEXT           (HH:MM:SS)
-   * - hora_salida     TEXT
-   * - estado          TEXT DEFAULT 'presente' ('presente','tarde','ausente','justificado')
-   * - nota            TEXT
-   * - lat_entrada     REAL
-   * - lng_entrada     REAL
-   * - created_at      TEXT DEFAULT CURRENT_TIMESTAMP
+   * Columnas reales:
+   * - id             uuid   PRIMARY KEY
+   * - empleado_id    uuid   FK → empleados.id
+   * - tipo_evento    varchar ('entrada' | 'salida')
+   * - fecha_hora     timestamp
+   * - confianza      float   (porcentaje de confianza del reconocimiento facial 0-1)
+   * - dispositivo_id varchar
+   * - creado_en      timestamp
+   * - latitud        float
+   * - longitud       float
+   * - precision_gps  float
    */
-  columns: ['id', 'empleado_id', 'fecha', 'hora_entrada', 'hora_salida', 'estado', 'nota', 'lat_entrada', 'lng_entrada', 'created_at'],
-
-  ESTADOS: ['presente', 'tarde', 'ausente', 'justificado'],
+  TIPOS: ['entrada', 'salida'],
 
   validate(data) {
     const errors = []
-    if (!data.empleado_id) errors.push('empleado_id es requerido')
-    if (!data.fecha)       errors.push('fecha es requerida')
-    if (data.estado && !this.ESTADOS.includes(data.estado)) {
-      errors.push(`estado inválido. Valores permitidos: ${this.ESTADOS.join(', ')}`)
+    if (!data.empleado_id)  errors.push('empleado_id es requerido')
+    if (!data.tipo_evento)  errors.push('tipo_evento es requerido')
+    if (data.tipo_evento && !this.TIPOS.includes(data.tipo_evento)) {
+      errors.push(`tipo_evento debe ser: ${this.TIPOS.join(' | ')}`)
     }
     return { ok: errors.length === 0, errors }
   }
+}
+
+export const ResumenModel = {
+  TABLE: 'resumen_asistencia',
+
+  /**
+   * Columnas reales:
+   * - id               uuid
+   * - empleado_id      uuid   FK → empleados.id
+   * - fecha            date
+   * - horas_trabajadas numeric
+   * - minutos_tarde    integer
+   * - estado           varchar ('presente' | 'tarde' | 'ausente' | 'justificado')
+   */
+  ESTADOS: ['presente', 'tarde', 'ausente', 'justificado']
 }
