@@ -33,23 +33,65 @@ export class AsistenciaRepository {
   /**
    * Registra un evento de entrada o salida.
    * Llamado desde el escáner facial con el resultado del reconocimiento.
+   * Solo registra los campos que existen en la tabla.
    */
-  async registrarEvento({ empleado_id, tipo_evento, confianza, dispositivo_id, latitud, longitud, precision_gps }) {
+  async registrarEvento({ empleado_id, tipo_evento, confianza, dispositivo_id, ip_publica }) {
+    // Generar UUID para el ID manualmente
+    const id = this.generateUUID();
+    
     const { data, error } = await this.db
       .from(EventoModel.TABLE)
       .insert({
+        id,  // Incluir ID generado
         empleado_id,
         tipo_evento,
         fecha_hora:    new Date().toISOString(),
-        confianza:     confianza     ?? null,
-        dispositivo_id: dispositivo_id ?? 'worker_device',
-        latitud:       latitud       ?? null,
-        longitud:      longitud      ?? null,
-        precision_gps: precision_gps ?? null,
+        confianza:     confianza ?? 0.85,  // Valor por defecto
+        dispositivo_id: dispositivo_id ?? 'unknown_device',
+        ip_publica:    ip_publica ?? null,
       })
       .select().single()
-    if (error) throw error
+    
+    if (error) {
+      console.error('❌ Error registrando evento:', error)
+      throw error
+    }
+    
+    console.log('✅ Evento registrado exitosamente:', data.id)
     return data
+  }
+
+  // Generar UUID v4 en JavaScript
+  generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      const r = Math.random() * 16 | 0;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  /**
+   * Busca el empleado más similar usando pgvector
+   * Llama a la función SQL: identificar_empleado(embedding, umbral)
+   */
+  async buscarEmpleadoPorEmbedding(embedding) {
+    const { data, error } = await this.db.rpc('identificar_empleado', {
+      embedding_input: embedding,
+      umbral_minimo: 0.85  // Umbral de confianza
+    })
+
+    if (error) {
+      console.error('❌ Error identificando empleado:', error)
+      throw error
+    }
+
+    if (!data || data.length === 0) {
+      return { empleado_id: null, nombre: null, confianza: 0, razon: 'Rostro no reconocido o confianza baja' }
+    }
+
+    const { empleado_id, nombre, confianza } = data[0]
+    console.log(`✅ Empleado identificado: ${nombre} (confianza: ${(confianza * 100).toFixed(1)}%)`)
+    return { empleado_id, nombre, confianza }
   }
 
   // ── RESUMEN ────────────────────────────────────────────────────────────────

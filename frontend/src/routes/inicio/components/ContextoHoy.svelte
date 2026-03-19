@@ -7,7 +7,7 @@
   let currentCardIndex = 0
 
   /** Anima tarjetas hasta la de escaneo facial, luego abre el escáner */
-  export async function animar() {
+  export async function animar(tipo = 'entrada') {
     if (!containerEl) {
       console.error('containerEl no está disponible')
       return
@@ -58,8 +58,9 @@
     // Guardar posición para reanudar después
     sessionStorage.setItem('contextoCardIndex', '3')
 
-    // Abrir escáner (navegación sin recarga)
-    window.history.pushState(null, '', '/escaner?quick=true')
+    // Abrir escáner real (no quick mode)
+    // Pasar tipo (entrada/salida) en URL para que el escáner lo recupere
+    window.history.pushState(null, '', `/escaner?tipo=${tipo}`)
     // Disparar cambio de ruta
     const event = new PopStateEvent('popstate')
     window.dispatchEvent(event)

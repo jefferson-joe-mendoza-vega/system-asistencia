@@ -33,6 +33,17 @@ export class AsistenciaController {
     return ok(await this.svc.registrarEvento(body), 201)
   }
 
+  /**
+   * POST /api/asistencia/identificar
+   * Body: { embedding: [128 valores del embedding facial] }
+   * Busca el empleado más similar por embedding facial
+   * Retorna: { empleado_id, nombre, confianza }
+   */
+  async identificarEmpleado(request) {
+    const body = await request.json()
+    return ok(await this.svc.identificarEmpleado(body), 200)
+  }
+
   /* GET /api/asistencia/resumen */
   async listarResumen(request) {
     const url = new URL(request.url)

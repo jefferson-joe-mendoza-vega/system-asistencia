@@ -11,8 +11,9 @@ export const EventoModel = {
    * - tipo_evento    varchar ('entrada' | 'salida')
    * - fecha_hora     timestamp
    * - confianza      float   (porcentaje de confianza del reconocimiento facial 0-1)
-   * - dispositivo_id varchar
+   * - dispositivo_id varchar (ID único del dispositivo)
    * - creado_en      timestamp
+   * - ip_publica     varchar (IP pública del usuario)
    * - latitud        float
    * - longitud       float
    * - precision_gps  float

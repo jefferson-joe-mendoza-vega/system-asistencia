@@ -38,6 +38,24 @@ CREATE TABLE IF NOT EXISTS horarios (
   activo        INTEGER NOT NULL DEFAULT 1
 );
 
+-- Tabla para registrar eventos de entrada/salida con biometría facial (PostgreSQL - Supabase)
+-- POSTGRES VERSION:
+-- CREATE TABLE IF NOT EXISTS eventos_asistencia (
+--   id              UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
+--   empleado_id     UUID            NOT NULL REFERENCES empleados(id) ON DELETE CASCADE,
+--   tipo_evento     VARCHAR(20)     NOT NULL CHECK(tipo_evento IN ('entrada','salida')),
+--   fecha_hora      TIMESTAMP       NOT NULL DEFAULT now(),
+--   confianza       FLOAT,          -- Confianza del reconocimiento facial 0-1
+--   dispositivo_id  VARCHAR(255),
+--   ip_publica      VARCHAR(45),
+--   latitud         FLOAT,
+--   longitud        FLOAT,
+--   precision_gps   FLOAT,
+--   creado_en       TIMESTAMP       NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_eventos_empleado ON eventos_asistencia(empleado_id);
+-- CREATE INDEX IF NOT EXISTS idx_eventos_fecha_hora ON eventos_asistencia(fecha_hora);
+
 -- Índices para queries frecuentes
 CREATE INDEX IF NOT EXISTS idx_asistencia_empleado ON asistencia(empleado_id);
 CREATE INDEX IF NOT EXISTS idx_asistencia_fecha    ON asistencia(fecha);

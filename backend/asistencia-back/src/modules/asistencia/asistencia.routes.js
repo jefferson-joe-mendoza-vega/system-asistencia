@@ -10,6 +10,9 @@ r.get('/eventos',    req => ctrl(req).listarEventos(req))
 r.get('/eventos/:id',(req, env, ctx, params) => ctrl(req).obtenerEvento(req, { params }))
 r.post('/eventos',   req => ctrl(req).registrarEvento(req))
 
+// Identificación facial (NEW)
+r.post('/identificar', req => ctrl(req).identificarEmpleado(req))
+
 // Resumen diario (tabla resumen_asistencia)
 r.get('/resumen',    req => ctrl(req).listarResumen(req))
 

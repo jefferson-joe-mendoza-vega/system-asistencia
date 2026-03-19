@@ -8,32 +8,91 @@
   import RightPanel from './components/RightPanel.svelte';
   import CameraBox from './components/CameraBox.svelte';
   import Controls from './components/Controls.svelte';
+  import { extraerEmbeddingDelRostro } from '../../lib/api/rostros.js';
+  import { registrarEventoAsistencia, obtenerDispositivoID, obtenerIPPublica } from '../../lib/api/eventos.js';
 
   // ────────────────────────────────────────────────────────
-  // MODO ESCANEO RÁPIDO (para registrar entrada)
+  // IDENTIFICACIÓN Y REGISTRO (cuando se detecta rostro)
   // ────────────────────────────────────────────────────────
-  let modoEscaneo = false;
-  let tiempoEscaneo = 3; // segundos
-  let progreso = 0; // 0-100
+  let tipoEventoRegistrar = 'entrada'; // 'entrada' o 'salida'
+  let yaRegistrado = false;
+  let embeddingCapturado = null; // Almacenar embedding durante el scan
+  let scanInProgress = false; // Flag para saber si estamos dentro del scan
 
-  async function iniciarEscaneoRapido() {
-    const duracion = tiempoEscaneo * 1000; // ms
-    const inicio = Date.now();
+  async function registrarYVolverAInicio() {
+    if (yaRegistrado) return;
+    yaRegistrado = true;
 
-    const interval = setInterval(() => {
-      const transcurrido = Date.now() - inicio;
-      progreso = Math.min(100, (transcurrido / duracion) * 100);
-
-      if (progreso >= 100) {
-        clearInterval(interval);
-        // Regresar a inicio después de completar
-        setTimeout(() => {
-          window.history.pushState(null, '', '/?verificacion=completa')
-          const event = new PopStateEvent('popstate')
-          window.dispatchEvent(event)
-        }, 300);
+    try {
+      // Si no tenemos embedding después del scan completo, es error crítico
+      if (!embeddingCapturado || embeddingCapturado.length !== 128) {
+        console.error('❌ No se capturó embedding durante el scan');
+        yaRegistrado = false;
+        return;
       }
-    }, 50);
+      
+      console.log('✓ Embedding disponible: 128 dimensiones');
+      
+      // 2️⃣ Enviar al backend para identificar empleado
+      console.log('🔍 Identificando empleado...');
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      
+      const response = await fetch('http://127.0.0.1:8787/api/asistencia/identificar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ embedding: embeddingCapturado }),
+        signal: controller.signal
+      }).catch(err => {
+        clearTimeout(timeoutId);
+        if (err.name === 'AbortError') {
+          console.error('❌ Timeout en identificación (8s)');
+        }
+        throw err;
+      });
+      
+      clearTimeout(timeoutId);
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        console.warn('⚠️ Error identificando:', error.message || response.statusText);
+        yaRegistrado = false;
+        return;
+      }
+      
+      const result = await response.json();
+      
+      if (!result.data?.empleado_id) {
+        console.warn('⚠️ No se pudo identificar empleado:', result.data?.razon || 'Error desconocido');
+        yaRegistrado = false;
+        return;
+      }
+      
+      const { empleado_id, nombre, confianza } = result.data;
+      
+      // 3️⃣ Guardar datos en sessionStorage
+      sessionStorage.setItem('empleado_identificado', empleado_id);
+      sessionStorage.setItem('empleado_nombre', nombre);
+      sessionStorage.setItem('confianza_identificacion', confianza);
+      sessionStorage.setItem('tipo_evento_registrar', tipoEventoRegistrar);
+      
+      console.log(`✅ Empleado identificado: ${nombre} (confianza: ${(confianza * 100).toFixed(1)}%)`);
+
+      // 4️⃣ Navegar de forma segura
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      embeddingCapturado = null;
+      yaRegistrado = false;
+      
+      window.history.pushState(null, '', '/?verificacion=completa');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+    } catch (error) {
+      console.error('❌ Error en registro:', error.message || error);
+      yaRegistrado = false;
+      embeddingCapturado = null;
+    }
   }
 
   let checkInterval;
@@ -41,19 +100,80 @@
   let t0Timeout;
   let telemTimeout;
 
-  onMount(() => {
-    // Detectar si viene en modo escaneo rápido
+  // 🎯 Función para cargar face-api SOLO UNA VEZ globalmente - VERSIÓN MEJORADA
+  async function loadFaceApiOnce() {
+    return new Promise((resolve) => {
+      // 1️⃣ PRIMERO: Verificar si el script ya está en el DOM
+      const existingScript = document.querySelector('script[src*="face-api.js"]');
+      if (existingScript && window.faceapi) {
+        console.log('✅ face-api.js ya está en el DOM y cargado');
+        window._faceApiLoaded = true;
+        resolve();
+        return;
+      }
+
+      // 2️⃣ Si ya se está cargando, esperar a que termine
+      if (window._faceApiLoading) {
+        console.log('⏳ face-api.js ya se está cargando, esperando...');
+        const checkInterval = setInterval(() => {
+          if (window.faceapi && window._faceApiLoaded) {
+            clearInterval(checkInterval);
+            resolve();
+          }
+        }, 100);
+        return;
+      }
+
+      // 3️⃣ Marcar que se está cargando y crear script
+      window._faceApiLoading = true;
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
+      script.crossOrigin = 'anonymous';
+      
+      script.onload = () => {
+        try {
+          // Pequeño delay para asegurar que se inicializó completamente
+          setTimeout(() => {
+            if (window.faceapi) {
+              window._faceApiLoaded = true;
+              window._faceApiLoading = false;
+              console.log('✅ face-api.js cargado y disponible');
+              resolve();
+            }
+          }, 100);
+        } catch (e) {
+          console.error('❌ Error en inicialización:', e.message);
+          window._faceApiLoading = false;
+          resolve();
+        }
+      };
+      
+      script.onerror = () => {
+        window._faceApiLoading = false;
+        console.error('❌ Error cargando face-api.js');
+        resolve();
+      };
+      
+      document.head.appendChild(script);
+    });
+  }
+
+  onMount(async () => {
+    // Cargar face-api ANTES de inicializar la app
+    await loadFaceApiOnce();
+
+    // Leer tipo de evento (entrada/salida) del URL si viene desde inicio
     const params = new URLSearchParams(window.location.search);
-    if (params.get('quick')) {
-      modoEscaneo = true;
-      iniciarEscaneoRapido();
-      return; // No inicializar el escaneo normal
+    const tipoEnURL = params.get('tipo');
+    if (tipoEnURL && (tipoEnURL === 'entrada' || tipoEnURL === 'salida')) {
+      tipoEventoRegistrar = tipoEnURL;
+      console.log('📱 Scanner iniciado - Tipo evento:', tipoEventoRegistrar);
     }
 
     const initializeApp = () => {
-      const $ = id => document.getElementById(id);
+      const byId = id => document.getElementById(id);
 
-      const c = $('bg');
+      const c = byId('bg');
       if (!c) return;
       const x = c.getContext('2d');
       let W, H;
@@ -84,7 +204,7 @@
       const pushG = (i, v) => { gD[i].push(v); gD[i].shift() };
       
       function drawG(i) {
-        const cv = $('g'+i);
+        const cv = byId('g'+i);
         if(!cv) return;
         const gx = cv.getContext('2d'), W2 = cv.width, H2 = cv.height;
         gx.clearRect(0, 0, W2, H2); gx.beginPath();
@@ -95,10 +215,10 @@
         gx.fillStyle = gr; gx.shadowBlur = 0; gx.fill();
       }
 
-      const vid = $('v'), cvs = $('oc');
+      const vid = byId('v'), cvs = byId('oc');
       if (!vid || !cvs) return;
       
-      const ctx = cvs.getContext('2d'), cb = $('cb'), stEl = $('st'), fl = $('fl');
+      const ctx = cvs.getContext('2d'), cb = byId('cb'), stEl = byId('st'), fl = byId('fl');
       let locked = false, frames = 0, t0 = null, pCx = .5, pCy = .5;
 
       let audioCtx = null;
@@ -142,11 +262,11 @@
 
       function registrarParpadeo() {
         totalParpadeos++;
-        const el = $('blink-count'); 
+        const el = byId('blink-count'); 
         if(!el) return;
         el.textContent = String(totalParpadeos).padStart(4, '0');
         el.classList.remove('flash-blink'); void el.offsetWidth; el.classList.add('flash-blink');
-        const ico = $('blink-icon'); ico.textContent = '😑'; ico.classList.add('closed');
+        const ico = byId('blink-icon'); ico.textContent = '😑'; ico.classList.add('closed');
         setTimeout(() => { ico.textContent = '👁️'; ico.classList.remove('closed'); }, 200);
         playBlinkSound();
       }
@@ -154,7 +274,7 @@
       function telem() {
         if(!t0) return;
         const s = Math.floor((Date.now() - t0) / 1000);
-        const t3 = $('t3'), fr = $('fr');
+        const t3 = byId('t3'), fr = byId('fr');
         if (t3) t3.textContent = `${String(~~(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
         if (fr) fr.textContent = 'FR:' + String(frames).padStart(4, '0');
         telemTimeout = setTimeout(telem, 250 + Math.random() * 300);
@@ -170,16 +290,44 @@
         neutral: { emoji: '😐', label: 'NEUTRAL', color: '#aaaaaa' }
       };
       
-      let lastEmoKey = '', faceApiLoaded = false, detectingEmo = false;
-      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
-      Promise.all([
-        window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-        window.faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
-      ]).then(() => { faceApiLoaded = true; }).catch(console.error);
+      // ⚠️ CORRECCIÓN: Cargar modelos SOLO UNA VEZ a nivel global - Con mejor manejo de estado
+      if (!window._faceApiModelsLoaded && window.faceapi) {
+        window._faceApiModelsLoaded = true; // Marcar inmediatamente para evitar duplicados
+        window._faceApiReady = false;
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+        
+        // SOLO cargar modelos necesarios para embedding (sin emociones)
+        try {
+          Promise.all([
+            window.faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+            window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+            window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+          ])
+            .then(() => { 
+              window._faceApiReady = true; 
+              console.log('✅ Modelos face-api cargados correctamente'); 
+            })
+            .catch(e => { 
+              console.error('❌ Error cargando modelos:', e.message); 
+              // Resetear flags para permitir reintento
+              setTimeout(() => {
+                window._faceApiModelsLoaded = false;
+              }, 3000);
+            });
+        } catch (e) {
+          console.error('❌ Error en Promise.all:', e.message);
+          window._faceApiModelsLoaded = false;
+        }
+      } else if (window._faceApiModelsLoaded && !window._faceApiReady) {
+        // Si ya fueron cargados pero no están listos, esperar
+        setTimeout(() => { window._faceApiReady = true; }, 500);
+      }
+      
+      let faceApiLoaded = window._faceApiReady || false; // Variable local que refleja el estado global
 
       function setEmocion(key, conf) {
         const info = EMO_DB[key] || { emoji: '❓', label: '--', color: '#fff' };
-        const emojiEl = $('emo-emoji'), nameEl = $('d6'), confEl = $('emo-conf');
+        const emojiEl = byId('emo-emoji'), nameEl = byId('d6'), confEl = byId('emo-conf');
         if(!emojiEl || !nameEl || !confEl) return;
         if(key !== lastEmoKey) {
           lastEmoKey = key; emojiEl.textContent = info.emoji; nameEl.textContent = info.label; nameEl.style.color = info.color;
@@ -189,22 +337,23 @@
       }
       
       function clearEmocion() {
-        const ee=$('emo-emoji'), d=$('d6'), ec=$('emo-conf');
+        const ee=byId('emo-emoji'), d=byId('d6'), ec=byId('emo-conf');
         if(ee) ee.textContent = '—';
         if(d) { d.textContent = '--'; d.style.color = ''; }
         if(ec) ec.textContent = '—';
         lastEmoKey = '';
       }
       
-      async function checkEmotion() {
-        if(!faceApiLoaded || detectingEmo || !vid || vid.readyState < 2) return;
-        detectingEmo = true;
-        try{
-          const faces = await window.faceapi.detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: .4 })).withFaceExpressions();
-          if(faces.length) { const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]); setEmocion(s[0][0], s[0][1]); }
-          else clearEmocion();
-        } catch(e) {}
-        detectingEmo = false;
+      function checkEmotion() {
+        // Emoción deshabilitada para reducir conflictos de modelos
+        // if(!faceApiLoaded || detectingEmo || !vid || vid.readyState < 2) return;
+        // detectingEmo = true;
+        // try{
+        //   const faces = await window.faceapi.detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: .4 })).withFaceExpressions();
+        //   if(faces.length) { const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]); setEmocion(s[0][0], s[0][1]); }
+        //   else clearEmocion();
+        // } catch(e) {}
+        // detectingEmo = false;
       }
 
       function drawMesh(lm, scanY, progress) {
@@ -268,6 +417,9 @@
         if(r.multiFaceLandmarks?.length) {
           const lm = r.multiFaceLandmarks[0];
           if(!locked) {
+            // 🎯 INICIO DEL SCAN: Limpiar embedding y marcar que estamos escaneando
+            embeddingCapturado = null;
+            scanInProgress = true;
             locked = true; cb.classList.add('locked'); setS('locked', 'ROSTRO_DETECTADO');
             fl.classList.remove('pop'); void fl.offsetWidth; fl.classList.add('pop');
             buildActive = true; buildProgress = 0; buildScanY = 0; buildStartTime = performance.now();
@@ -279,7 +431,43 @@
             buildProgress = Math.min(1, elapsed / BUILD_DURATION);
             const eased = 1 - Math.pow(1 - buildProgress, 2.5);
             buildScanY = eased * 620;
-            if(buildProgress >= 1) { buildActive = false; webVisible = true; }
+            
+            // 🎯 SIMPLE: Extraer embedding UNA VEZ durante el scan (0.3 a 0.9)
+            if(buildProgress > 0.3 && buildProgress < 0.9 && !embeddingCapturado && window.faceapi && vid) {
+              try {
+                // Detectar rostro en el video
+                window.faceapi.detectAllFaces(vid)
+                  .withFaceLandmarks()
+                  .withFaceDescriptors()
+                  .then(detections => {
+                    // Si se encontró rostro y no hemos capturado embedding aún
+                    if (detections && detections.length > 0 && !embeddingCapturado) {
+                      const descriptor = detections[0].descriptor;
+                      if (descriptor && descriptor.length === 128) {
+                        embeddingCapturado = Array.from(descriptor);
+                        console.log('📸 ✅ Embedding capturado - 128 dimensiones');
+                      }
+                    }
+                  })
+                  .catch(e => {
+                    // Silenciar errores - es normal que falle en algunos frames
+                  });
+              } catch(e) {
+                // Silenciar
+              }
+            }
+            
+            if(buildProgress >= 1) { 
+              buildActive = false; 
+              webVisible = true;
+              scanInProgress = false; // 🎯 FIN DEL SCAN
+              
+              // 🎯 REGISTRAR EVENTO cuando se completa el scan
+              if (!yaRegistrado) {
+                console.log('🎯 Scan completado - Registrando evento...');
+                registrarYVolverAInicio();
+              }
+            }
           }
 
           const cx = 1 - lm[1].x, cy = lm[1].y;
@@ -290,11 +478,11 @@
           if((earL + earR)/2 < EAR_UMBRAL) { ojoCerrado = true; }
           else if(ojoCerrado) { ojoCerrado = false; registrarParpadeo(); }
           
-          const bi = $('blink-icon');
+          const bi = byId('blink-icon');
           if(!ojoCerrado && bi) bi.textContent = '👁️';
 
           checkEmotion();
-          const d1=$('d1'), d2=$('d2'), d3=$('d3');
+          const d1=byId('d1'), d2=byId('d2'), d3=byId('d3');
           if(d1) d1.textContent = String(lm.length).padStart(4, '0');
           if(d2) d2.textContent = (cx >= .5 ? '+' : '') + (((cx - .5) * 90).toFixed(1)) + '°';
           if(d3) d3.textContent = (cy >= .5 ? '+' : '') + (((cy - .5) * 60).toFixed(1)) + '°';
@@ -303,11 +491,11 @@
           drawMesh(lm, buildScanY, buildProgress);
         } else {
           if(locked) {
-            locked = false; webVisible = false; buildActive = false; buildProgress = 0;
+            locked = false; webVisible = false; buildActive = false; buildProgress = 0; scanInProgress = false;
             cb.classList.remove('locked'); setS('scanning', 'BUSCANDO_SEÑAL');
           }
           pushG(0, Math.max(0, gD[0][GL-1] - 4));
-          const els = [$('d1'),$('d2'),$('d3')], vals = ['0000','+0.0°','+0.0°'];
+          const els = [byId('d1'),byId('d2'),byId('d3')], vals = ['0000','+0.0°','+0.0°'];
           els.forEach((el,i) => { if(el) el.textContent = vals[i] });
           clearEmocion();
         }
@@ -315,10 +503,10 @@
       });
 
       async function boot() {
-        const btn = $('btn'); if(btn) btn.disabled = true;
+        const btn = byId('btn'); if(btn) btn.disabled = true;
         let w = 0, id = setInterval(() => { 
           w = Math.min(100, w + Math.random() * 8 + 2); 
-          const bb = $('bb'); if(bb) bb.style.width = w + '%'; 
+          const bb = byId('bb'); if(bb) bb.style.width = w + '%'; 
           if(w >= 100) clearInterval(id);
         }, 60);
         setS('scanning', 'INICIALIZANDO'); t0 = Date.now(); telem();
@@ -331,7 +519,7 @@
           setTimeout(() => { if(cvs) cvs.style.opacity = '1' }, 400);
           setTimeout(() => {
             cb.classList.add('scanning', 'building');
-            ['tb','pL','pR'].forEach(id => { const e = $(id); if(e) e.classList.add('on') });
+            ['tb','pL','pR'].forEach(id => { const e = byId(id); if(e) e.classList.add('on') });
           }, 500);
           setS('scanning', 'BUSCANDO_SEÑAL'); if(btn) btn.textContent = '■ ENLACE ACTIVO';
         } catch(e) {
@@ -340,7 +528,7 @@
         }
       }
 
-      const theBtn = $('btn');
+      const theBtn = byId('btn');
       if(theBtn) theBtn.onclick = boot;
     };
 
@@ -356,9 +544,19 @@
     clearInterval(checkInterval);
     if(animFrame1) cancelAnimationFrame(animFrame1);
     clearTimeout(telemTimeout);
+    
+    // Limpiar estado global
+    embeddingCapturado = null;
+    yaRegistrado = false;
+    
+    // Limpiar cámara
     if (window._globalCam) {
-      window._globalCam.stop();
-      window._globalCam = null;
+      try {
+        window._globalCam.stop();
+        window._globalCam = null;
+      } catch (e) {
+        console.debug('Error stopping camera:', e.message);
+      }
     }
   });
 </script>
@@ -368,99 +566,26 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 </svelte:head>
 
 <div class="escaner-fs escaner-app">
-  {#if modoEscaneo}
-    <!-- PANTALLA DE ESCANEO RÁPIDO -->
-    <div class="fixed inset-0 bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 flex flex-col items-center justify-center z-50 overflow-hidden">
-      <!-- Fondo animado -->
-      <div class="absolute inset-0 overflow-hidden">
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse"></div>
-        <div class="absolute top-1/4 right-1/4 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl animate-pulse" style="animation-delay: 0.5s;"></div>
-      </div>
+  <!-- SCANNER NORMAL (Detección de rostro + Registro de evento) -->
+  <a href="/" class="close-btn">
+    <span class="material-symbols-outlined shrink-0 text-[20px]">close</span> Cerrar
+  </a>
+  
+  <Background />
 
-      <!-- Contenido -->
-      <div class="relative z-10 flex flex-col items-center gap-8">
-        <!-- Ícono oscilante -->
-        <div class="relative">
-          <div class="w-32 h-32 rounded-full border-4 border-cyan-400/30 flex items-center justify-center"
-               style="animation: pulse-border 2s ease-in-out infinite;">
-            <div class="w-28 h-28 rounded-full border-3 border-cyan-400 flex items-center justify-center"
-                 style="animation: rotate-slow 3s linear infinite;">
-              <span class="text-5xl">👤</span>
-            </div>
-          </div>
-          <!-- Pulso exterior -->
-          <div class="absolute inset-0 rounded-full border-2 border-cyan-400/20"
-               style="animation: pulse-ring 1.5s ease-out infinite;"></div>
-        </div>
-
-        <!-- Texto -->
-        <div class="text-center">
-          <h2 class="text-white text-3xl font-bold mb-2">Escaneando Rostro</h2>
-          <p class="text-cyan-300/70 text-sm">Verificando identidad...</p>
-        </div>
-
-        <!-- Barra de progreso -->
-        <div class="w-48 h-1.5 bg-slate-800 rounded-full overflow-hidden shadow-lg">
-          <div class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-200"
-               style="width: {progreso}%;">
-          </div>
-        </div>
-
-        <!-- Porcentaje -->
-        <div class="text-cyan-400 font-semibold text-lg">{Math.round(progreso)}%</div>
-
-        <!-- Mensaje de estado -->
-        {#if progreso < 50}
-          <p class="text-white/60 text-xs text-center max-w-xs">Analizar características faciales...</p>
-        {:else if progreso < 80}
-          <p class="text-white/60 text-xs text-center max-w-xs">Comparar con registro guardado...</p>
-        {:else}
-          <p class="text-green-400/80 text-xs text-center max-w-xs animate-pulse">¡Rostro verificado exitosamente!</p>
-        {/if}
-      </div>
-
-      <style>
-        @keyframes rotate-slow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-
-        @keyframes pulse-border {
-          0%, 100% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.1); opacity: 0.7; }
-        }
-
-        @keyframes pulse-ring {
-          0% { transform: scale(0.9); opacity: 0.8; }
-          100% { transform: scale(1.4); opacity: 0; }
-        }
-      </style>
-    </div>
-  {:else}
-    <!-- MODO ESCANEO NORMAL -->
-    <a href="/" class="close-btn">
-      <span class="material-symbols-outlined shrink-0 text-[20px]">close</span> Cerrar
-    </a>
-
-    <audio id="scan-sound" src="https://cdn.freesound.org/previews/411/411130_5121236-lq.mp3" preload="auto"></audio>
+  <div class="root">
+    <TopBar />
+    <Telemetry />
     
-    <Background />
-
-    <div class="root">
-      <TopBar />
-      <Telemetry />
-      
-      <div class="sl">
-        <LeftPanel />
-        <CameraBox />
-        <RightPanel />
-      </div>
-      
-      <Controls />
+    <div class="sl">
+      <LeftPanel />
+      <CameraBox />
+      <RightPanel />
     </div>
-  {/if}
+    
+    <Controls />
+  </div>
 </div>

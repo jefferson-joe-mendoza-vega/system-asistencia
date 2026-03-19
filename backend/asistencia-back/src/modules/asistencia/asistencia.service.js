@@ -31,6 +31,17 @@ export class AsistenciaService {
     return this.repo.registrarEvento(data)
   }
 
+  /**
+   * Identifica un empleado por su embedding facial
+   * @param {object} data - { embedding: [...] }
+   */
+  async identificarEmpleado(data) {
+    if (!data.embedding || !Array.isArray(data.embedding) || data.embedding.length !== 128) {
+      throw new AppError('Embedding inválido: debe ser un array de 128 valores', 400)
+    }
+    return this.repo.buscarEmpleadoPorEmbedding(data.embedding)
+  }
+
   // ── Resumen ───────────────────────────────────────────────────────────────
 
   /**

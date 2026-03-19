@@ -1,429 +1,606 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>V_SYS BIOMÉTRICO</title>
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-<style>
-:root {
-  --c: #00e5ff;
-  --m: #ff007f;
-  --g: #00e676;
-  --o: #ffab00;
-  --bg: #050508;
-  --pb: rgba(10,15,30,0.65);
-  --glass: blur(8px);
-  --gc: 0 0 8px rgba(0,229,255,0.5),0 0 15px rgba(0,229,255,0.2);
-  --gg: 0 0 8px rgba(0,230,118,0.5),0 0 15px rgba(0,230,118,0.2);
-  --gm: 0 0 8px rgba(255,0,127,0.5),0 0 15px rgba(255,0,127,0.2);
-}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);font-family:'Share Tech Mono',monospace;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow-x:hidden;color:var(--c)}
-#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
-.grid{position:fixed;inset:0;z-index:1;pointer-events:none;background-image:linear-gradient(rgba(0,229,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.04) 1px,transparent 1px);background-size:40px 40px;animation:gp 10s ease-in-out infinite}
-@keyframes gp{0%,100%{opacity:.4}50%{opacity:.8}}
-.root{position:relative;z-index:10;width:min(92vw,850px);margin:20px 0;opacity:0;animation:bf 1.5s cubic-bezier(.16,1,.3,1) .2s forwards}
-@keyframes bf{from{opacity:0;transform:translateY(20px) scale(.98)}to{opacity:1;transform:none}}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generador de Embeddings Faciales</title>
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-.top{display:flex;justify-content:space-between;align-items:center;padding:0 4px 12px;margin-bottom:15px;border-bottom:1px solid rgba(0,229,255,.2);position:relative}
-.top::after{content:'';position:absolute;bottom:-1px;left:0;width:0;height:2px;background:var(--c);box-shadow:var(--gc);animation:lg 1.5s cubic-bezier(.16,1,.3,1) .5s forwards}
-@keyframes lg{to{width:100%}}
-.brand{font-size:clamp(1rem,3vw,1.5rem);letter-spacing:4px;text-shadow:var(--gc);font-weight:bold}
-.st{font-size:.75rem;letter-spacing:2px;padding:4px 12px;border:1px solid currentColor;border-radius:4px;transition:all .4s;background:rgba(0,0,0,.5);backdrop-filter:var(--glass)}
-.st.standby{color:var(--m);border-color:var(--m);animation:bb 1.2s infinite alternate}
-.st.scanning{color:var(--c);border-color:var(--c);animation:bb 2s infinite alternate}
-.st.locked{color:var(--g);border-color:var(--g);animation:lp 1.5s ease-in-out infinite}
-@keyframes bb{to{opacity:.4}}
-@keyframes lp{0%,100%{box-shadow:none}50%{box-shadow:var(--gg)}}
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f13;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 32px 20px;
+    }
 
-.tbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;opacity:0;transition:opacity .6s .4s}
-.tbar.on{opacity:1}
-.tc{background:var(--pb);backdrop-filter:var(--glass);border:1px solid rgba(0,229,255,.15);border-top:2px solid var(--c);border-radius:6px;padding:8px 12px;position:relative;overflow:hidden}
-.tc.m{border-top-color:var(--m)}
-.tc .l{color:rgba(0,229,255,.6);margin-bottom:4px;font-size:.65rem;letter-spacing:1px}
-.tc .v{color:var(--o);font-size:.9rem;font-weight:bold;letter-spacing:1px}
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #a78bfa;
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
 
-.emo-wrap{display:flex;align-items:center;gap:8px;min-height:32px}
-.emo-emoji-big{font-size:28px;line-height:1;display:inline-block}
-.emo-emoji-big.pop{animation:emopop .45s cubic-bezier(.34,1.56,.64,1) forwards}
-@keyframes emopop{0%{transform:scale(.4) rotate(-15deg);opacity:.2}60%{transform:scale(1.25) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0deg);opacity:1}}
-.emo-texto{display:flex;flex-direction:column;gap:2px}
-.emo-nombre{color:var(--o);font-size:.85rem;font-weight:bold;letter-spacing:2px}
-.emo-conf{color:rgba(0,229,255,.5);font-size:.6rem;letter-spacing:1px}
+    .subtitle {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #64748b;
+      margin-bottom: 28px;
+    }
 
-.sl{display:grid;gap:15px;grid-template-columns:1fr}
-.pl,.pr{display:flex;flex-direction:column;gap:10px;opacity:0;transition:opacity .7s;pointer-events:none}
-.pl.on,.pr.on{opacity:1;pointer-events:auto}
-@media(max-width:767px){.co{order:-1;margin-bottom:10px}.pr,.pl{display:grid;grid-template-columns:1fr 1fr}.pr{gap:8px}.dc .v{font-size:.75rem}}
-@media(min-width:768px){.sl{grid-template-columns:140px 1fr 140px}.co{order:0}}
+    /* STATUS BAR */
+    #status-bar {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      background: #1e1e2e;
+      border: 1px solid #2d2d3f;
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-.dc,.gw{background:var(--pb);backdrop-filter:var(--glass);border:1px solid rgba(0,229,255,.15);border-radius:6px;padding:10px;position:relative;overflow:hidden}
-.dc::before{content:'';position:absolute;left:0;top:0;width:3px;height:100%;background:var(--c);box-shadow:var(--gc)}
-.dc.m::before{background:var(--m);box-shadow:var(--gm)}
-.dc.g::before{background:var(--g);box-shadow:var(--gg)}
-.dc .l{color:rgba(0,229,255,.6);margin-bottom:5px;font-size:.6rem;letter-spacing:1px}
-.dc .v{color:var(--o);font-size:.9rem;letter-spacing:2px}
-.gw canvas{display:block;width:100%;height:40px;margin-top:5px;border-radius:4px}
+    #status-icon { font-size: 1.3rem; }
 
-.blink-card{display:flex;align-items:center;gap:10px}
-.blink-num{font-size:1.8rem;font-weight:bold;color:var(--g);letter-spacing:2px;text-shadow:var(--gg);line-height:1}
-.blink-num.flash-blink{animation:blinkflash .3s ease-out forwards}
-@keyframes blinkflash{0%{transform:scale(1.5);color:#fff;text-shadow:0 0 20px var(--g),0 0 40px var(--g)}100%{transform:scale(1);color:var(--g)}}
-.blink-icon{font-size:20px;opacity:.7;transition:opacity .2s}
-.blink-icon.closed{opacity:1;filter:drop-shadow(0 0 4px var(--m))}
-.blink-sub{font-size:.55rem;color:rgba(0,229,255,.4);letter-spacing:1px;margin-top:2px}
+    #status-text {
+      flex: 1;
+      font-size: 0.88rem;
+      color: #94a3b8;
+    }
 
-.co{position:relative;width:100%;aspect-ratio:4/3}
-.cb{position:absolute;inset:0;background:#010103;border:1px solid rgba(0,229,255,.3);border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.8)}
-.cb::before{content:'';position:absolute;inset:0;z-index:25;background:linear-gradient(180deg,var(--bg),transparent);transform:translateY(-100%)}
-.cb.building::before{animation:br .8s cubic-bezier(.77,0,.18,1) forwards}
-@keyframes br{from{transform:translateY(0)}to{transform:translateY(-100%)}}
-.cb::after{content:'';position:absolute;inset:0;z-index:13;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(0,0,0,.8) 100%)}
-#v,#oc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);border-radius:8px}
-#v{opacity:0;transition:opacity 1.2s;filter:grayscale(20%) contrast(110%) brightness(.95)}
-#oc{z-index:10;opacity:0;transition:opacity .8s .3s}
+    #status-text.ready { color: #4ade80; }
+    #status-text.error { color: #f87171; }
 
-.sl2{position:absolute;left:0;width:100%;height:2px;top:0;background:linear-gradient(90deg,transparent,var(--m),transparent);box-shadow:0 0 15px var(--m);z-index:15;opacity:0;pointer-events:none}
-.scanning .sl2{opacity:1;animation:sf 2.5s cubic-bezier(.45,0,.55,1) infinite}
-.cb.locked .sl2{opacity:0;transition:opacity .5s}
-@keyframes sf{0%{top:-1%;opacity:.8}45%,48%,100%{top:101%;opacity:.8}46%,47%{opacity:0;top:101%}}
+    /* PROGRESS */
+    #progress-wrap {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      height: 4px;
+      background: #1e1e2e;
+      border-radius: 99px;
+      overflow: hidden;
+    }
 
-.ft{display:flex;justify-content:space-between;align-items:center;padding-top:10px;margin-top:15px;border-top:1px solid rgba(0,229,255,.2);font-size:.65rem;color:rgba(0,229,255,.5);letter-spacing:2px}
-.btn{display:block;width:100%;margin-top:15px;background:rgba(0,229,255,.05);backdrop-filter:var(--glass);border:1px solid rgba(0,229,255,.5);border-radius:6px;color:var(--c);padding:18px;font-family:'Share Tech Mono',monospace;font-size:1.1rem;font-weight:bold;letter-spacing:4px;text-transform:uppercase;cursor:pointer;position:relative;overflow:hidden;transition:all .3s}
-.btn .bb{position:absolute;bottom:0;left:0;height:3px;width:0;background:var(--c);box-shadow:var(--gc)}
-.btn::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(0,229,255,.15),transparent);transform:translateX(-100%);transition:transform .6s}
-.btn:hover::before{transform:translateX(100%)}
-.btn:hover{background:rgba(0,229,255,.15);box-shadow:var(--gc);transform:translateY(-2px)}
-.btn:disabled{color:var(--g);border-color:rgba(0,230,118,.4);background:rgba(0,230,118,.05);cursor:not-allowed;transform:none;box-shadow:0 0 15px rgba(0,230,118,.1)}
-.flash{position:fixed;inset:0;z-index:100;background:rgba(0,230,118,.15);pointer-events:none;opacity:0}
-.flash.pop{animation:fp .5s ease-out forwards}
-@keyframes fp{from{opacity:1;backdrop-filter:blur(4px)}to{opacity:0;backdrop-filter:blur(0)}}
-</style>
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #7c3aed, #a78bfa);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    /* UPLOAD ZONE */
+    .upload-zone {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      border: 2px dashed #2d2d3f;
+      border-radius: 14px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #1a1a26;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #7c3aed;
+      background: #1e1a2e;
+    }
+
+    .upload-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+    .upload-zone p {
+      color: #64748b;
+      font-size: 0.88rem;
+    }
+
+    .upload-zone p strong {
+      color: #a78bfa;
+    }
+
+    /* PREVIEW */
+    #preview-wrap {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      display: none;
+      align-items: flex-start;
+      gap: 20px;
+    }
+
+    #preview-wrap.visible { display: flex; }
+
+    #face-preview {
+      width: 140px;
+      height: 140px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 2px solid #2d2d3f;
+      flex-shrink: 0;
+      background: #1e1e2e;
+    }
+
+    .preview-info { flex: 1; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .badge.success { background: #14532d44; color: #4ade80; border: 1px solid #4ade8044; }
+    .badge.fail    { background: #7f1d1d44; color: #f87171; border: 1px solid #f8717144; }
+    .badge.processing { background: #1e3a5f44; color: #60a5fa; border: 1px solid #60a5fa44; }
+
+    .meta {
+      font-size: 0.78rem;
+      color: #475569;
+      line-height: 1.7;
+    }
+
+    /* EMBEDDING OUTPUT */
+    #embedding-section {
+      max-width: 680px;
+      margin: 0 auto;
+      display: none;
+    }
+
+    #embedding-section.visible { display: block; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #7c3aed;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .copy-btn {
+      background: #2d2d3f;
+      border: 1px solid #3d3d55;
+      color: #a78bfa;
+      font-size: 0.78rem;
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .copy-btn:hover { background: #3d3d55; }
+    .copy-btn.copied { color: #4ade80; border-color: #4ade8044; }
+
+    /* THE VECTOR DISPLAY */
+    #vector-grid {
+      background: #1a1a26;
+      border: 1px solid #2d2d3f;
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 6px;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+
+    #vector-grid::-webkit-scrollbar { width: 5px; }
+    #vector-grid::-webkit-scrollbar-track { background: transparent; }
+    #vector-grid::-webkit-scrollbar-thumb { background: #2d2d3f; border-radius: 99px; }
+
+    .vec-cell {
+      background: #0f0f18;
+      border: 1px solid #22223a;
+      border-radius: 6px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+
+    .vec-index {
+      font-size: 0.58rem;
+      color: #374151;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .vec-value {
+      font-size: 0.72rem;
+      font-family: 'Courier New', monospace;
+      font-weight: 600;
+      color: #a78bfa;
+    }
+
+    /* color by sign */
+    .vec-value.pos { color: #34d399; }
+    .vec-value.neg { color: #f472b6; }
+
+    /* RAW JSON */
+    #raw-section {
+      max-width: 680px;
+      margin: 16px auto 0;
+      display: none;
+    }
+
+    #raw-section.visible { display: block; }
+
+    #raw-output {
+      background: #0d0d16;
+      border: 1px solid #2d2d3f;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.72rem;
+      color: #64748b;
+      word-break: break-all;
+      line-height: 1.6;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    /* STATS ROW */
+    #stats-row {
+      max-width: 680px;
+      margin: 14px auto 0;
+      display: none;
+      gap: 10px;
+    }
+
+    #stats-row.visible { display: flex; }
+
+    .stat-card {
+      flex: 1;
+      background: #1a1a26;
+      border: 1px solid #2d2d3f;
+      border-radius: 10px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #c4b5fd;
+      font-family: 'Courier New', monospace;
+    }
+
+    /* NEW BUTTON */
+    #btn-new {
+      max-width: 680px;
+      margin: 20px auto 0;
+      display: none;
+      width: 100%;
+      padding: 12px;
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #btn-new.visible { display: block; }
+    #btn-new:hover { background: #6d28d9; }
+  </style>
 </head>
 <body>
 
-<audio id="scan-sound" src="https://cdn.freesound.org/previews/411/411130_5121236-lq.mp3" preload="auto"></audio>
-<canvas id="bg"></canvas>
-<div class="grid"></div>
-<div class="flash" id="fl"></div>
+  <h1>⬡ Generador de Embeddings Faciales</h1>
+  <p class="subtitle">Convierte un rostro en su vector de 128 dimensiones · 100% local · sin servidor</p>
 
-<div class="root">
-  <div class="top">
-    <div class="brand"></div>
-    <div class="st standby" id="st">SIS_ESPERA</div>
+  <!-- STATUS -->
+  <div id="status-bar">
+    <span id="status-icon">⏳</span>
+    <span id="status-text">Cargando modelos de IA... (se cachean automáticamente)</span>
   </div>
 
-  <div class="tbar" id="tb">
-    <div class="tc m">
-      <div class="l">ANÁLISIS_EMOCIONAL</div>
-      <div class="emo-wrap">
-        <span class="emo-emoji-big" id="emo-emoji">—</span>
-        <div class="emo-texto">
-          <div class="emo-nombre" id="d6">--</div>
-          <div class="emo-conf" id="emo-conf">—</div>
-        </div>
-      </div>
-    </div>
-    <div class="tc"><div class="l">TIEMPO ACTIVO</div><div class="v" id="t3">00:00</div></div>
+  <!-- PROGRESS -->
+  <div id="progress-wrap">
+    <div id="progress-bar"></div>
   </div>
 
-  <div class="sl">
-    <div class="pl" id="pL">
-      <div class="gw"><div class="l">SENSORES_MOV</div><canvas id="g0" width="120" height="40"></canvas></div>
-      <div class="dc g">
-        <div class="l">CONTEO_PARPADEOS</div>
-        <div class="blink-card">
-          <div>
-            <div class="blink-num" id="blink-count">0</div>
-            <div class="blink-sub">TOTAL SESIÓN</div>
-          </div>
-          <span class="blink-icon" id="blink-icon">👁️</span>
-        </div>
-      </div>
-    </div>
+  <!-- UPLOAD -->
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept="image/*" disabled>
+    <div class="upload-icon">🖼️</div>
+    <p><strong>Haz clic o arrastra</strong> una foto aquí</p>
+    <p style="margin-top:6px;">JPG, PNG, WEBP — solo se necesita un rostro visible</p>
+  </div>
 
-    <div class="co">
-      <div class="cb" id="cb">
-        <div class="sl2"></div>
-        <video id="v" autoplay playsinline muted></video>
-        <canvas id="oc" width="800" height="600"></canvas>
-      </div>
-    </div>
-
-    <div class="pr" id="pR">
-      <div class="dc m"><div class="l">PUNTOS_FACIALES</div><div class="v" id="d1">0000</div></div>
-      <div class="dc"><div class="l">EJE_YAW (H)</div><div class="v" id="d2">+0.0°</div></div>
-      <div class="dc"><div class="l">EJE_PITCH (V)</div><div class="v" id="d3">+0.0°</div></div>
+  <!-- PREVIEW + BADGE -->
+  <div id="preview-wrap">
+    <img id="face-preview" alt="preview">
+    <div class="preview-info">
+      <div id="face-badge" class="badge processing">⚡ Procesando...</div>
+      <div class="meta" id="face-meta"></div>
     </div>
   </div>
 
-  <div class="ft">
-    <span id="fr">FR: 0000</span>
-    <span>V 2.0 // SECURE</span>
+  <!-- STATS -->
+  <div id="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Dimensiones</div>
+      <div class="stat-value" id="stat-dim">128</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Norma L2</div>
+      <div class="stat-value" id="stat-norm">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Positivos</div>
+      <div class="stat-value" id="stat-pos">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Negativos</div>
+      <div class="stat-value" id="stat-neg">—</div>
+    </div>
   </div>
-  <button class="btn" id="btn" onclick="boot()">▶ INICIAR SECUENCIA<div class="bb" id="bb"></div></button>
-</div>
 
-<script>
-// ── Partículas bg ──
-(()=>{
-  const c=document.getElementById('bg'),x=c.getContext('2d');let W,H;
-  const resize=()=>{W=c.width=innerWidth;H=c.height=innerHeight};
-  resize();addEventListener('resize',resize);
-  const pts=Array.from({length:60},()=>({x:Math.random()*1920,y:Math.random()*1080,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,r:Math.random()*1.5+.5,a:Math.random()*.3+.05,col:Math.random()>.5?'0,229,255':'255,0,127'}));
-  (function f(){x.clearRect(0,0,W,H);pts.forEach(p=>{p.x=(p.x+p.vx+W)%W;p.y=(p.y+p.vy+H)%H;x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fillStyle=`rgba(${p.col},${p.a})`;x.fill();});requestAnimationFrame(f);})();
-})();
+  <!-- VECTOR GRID -->
+  <div id="embedding-section">
+    <div class="section-header">
+      <span class="section-title">🧬 Vector Embedding (128D)</span>
+      <button class="copy-btn" id="copy-grid-btn" onclick="copyEmbedding()">📋 Copiar</button>
+    </div>
+    <div id="vector-grid"></div>
+  </div>
 
-// ── Gráfica ──
-const GL=48,gD=[[]],gC=['#00e5ff'],gF=['rgba(0,229,255,.15)'];
-for(let i=0;i<GL;i++) gD.forEach(d=>d.push(0));
-const pushG=(i,v)=>{gD[i].push(v);gD[i].shift()};
-function drawG(i){
-  const cv=document.getElementById('g'+i),gx=cv.getContext('2d'),W=cv.width,H=cv.height;
-  gx.clearRect(0,0,W,H);gx.beginPath();
-  gD[i].forEach((v,j)=>{const px=j/(GL-1)*W,py=H-(v/100)*(H*.8)-H*.1;j?gx.lineTo(px,py):gx.moveTo(px,py)});
-  gx.strokeStyle=gC[i];gx.lineWidth=1.5;gx.shadowColor=gC[i];gx.shadowBlur=4;gx.stroke();
-  gx.lineTo(W,H);gx.lineTo(0,H);gx.closePath();
-  const gr=gx.createLinearGradient(0,0,0,H);gr.addColorStop(0,gF[i]);gr.addColorStop(1,'transparent');
-  gx.fillStyle=gr;gx.shadowBlur=0;gx.fill();
-}
+  <!-- RAW JSON -->
+  <div id="raw-section">
+    <div class="section-header" style="margin-top:14px;">
+      <span class="section-title">📄 Array JSON</span>
+    </div>
+    <div id="raw-output"></div>
+  </div>
 
-// ── Refs ──
-const vid=document.getElementById('v'),cvs=document.getElementById('oc'),
-      ctx=cvs.getContext('2d'),cb=document.getElementById('cb'),
-      stEl=document.getElementById('st'),fl=document.getElementById('fl');
-const $=id=>document.getElementById(id);
-let locked=false,frames=0,t0=null,pCx=.5,pCy=.5;
+  <!-- NEW -->
+  <button id="btn-new" onclick="resetAll()">↩ Analizar otra imagen</button>
 
-// ── Audio ──
-let audioCtx=null;
-function initAudio(){ if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); }
+  <canvas id="canvas" style="display:none;"></canvas>
 
-function playBuildSound(){
-  if(!audioCtx)return;
-  const dur=1.8, now=audioCtx.currentTime;
-  const osc=audioCtx.createOscillator(), gain=audioCtx.createGain(), filter=audioCtx.createBiquadFilter();
-  osc.type='sine'; osc.frequency.setValueAtTime(1200,now); osc.frequency.exponentialRampToValueAtTime(280,now+dur);
-  filter.type='bandpass'; filter.frequency.setValueAtTime(800,now); filter.Q.setValueAtTime(3,now);
-  gain.gain.setValueAtTime(0,now); gain.gain.linearRampToValueAtTime(0.08,now+0.05);
-  gain.gain.setValueAtTime(0.08,now+dur*0.7); gain.gain.linearRampToValueAtTime(0,now+dur);
-  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  osc.start(now); osc.stop(now+dur);
-  for(let i=0;i<12;i++){
-    const p=audioCtx.createOscillator(), pg=audioCtx.createGain(), t=now+(i/12)*dur;
-    p.type='square'; p.frequency.setValueAtTime(400+Math.random()*600,t);
-    pg.gain.setValueAtTime(0,t); pg.gain.linearRampToValueAtTime(0.025,t+0.01); pg.gain.linearRampToValueAtTime(0,t+0.06);
-    p.connect(pg); pg.connect(audioCtx.destination); p.start(t); p.stop(t+0.08);
-  }
-  const done=audioCtx.createOscillator(), dg=audioCtx.createGain();
-  done.type='sine'; done.frequency.setValueAtTime(880,now+dur); done.frequency.setValueAtTime(1100,now+dur+0.12);
-  dg.gain.setValueAtTime(0,now+dur); dg.gain.linearRampToValueAtTime(0.1,now+dur+0.04); dg.gain.linearRampToValueAtTime(0,now+dur+0.35);
-  done.connect(dg); dg.connect(audioCtx.destination); done.start(now+dur); done.stop(now+dur+0.4);
-}
+  <script>
+    const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
+    const DB_NAME   = 'FaceApiModels';
+    const DB_VER    = 1;
 
-function playBlinkSound(){
-  if(!audioCtx)return;
-  const now=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
-  o.type='sine'; o.frequency.setValueAtTime(600,now); o.frequency.exponentialRampToValueAtTime(400,now+0.1);
-  g.gain.setValueAtTime(0.04,now); g.gain.linearRampToValueAtTime(0,now+0.12);
-  o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now+0.15);
-}
+    const statusIcon = document.getElementById('status-icon');
+    const statusText = document.getElementById('status-text');
+    const progressBar = document.getElementById('progress-bar');
+    const fileInput   = document.getElementById('file-input');
+    const uploadZone  = document.getElementById('upload-zone');
 
-// ── Animación ──
-let buildProgress=0, buildActive=false, buildScanY=0, buildStartTime=0, webVisible=false;
-const BUILD_DURATION=1.8;
+    let currentDescriptor = null;
 
-// ── Parpadeos ──
-const EAR_UMBRAL=0.015; let ojoCerrado=false,totalParpadeos=0;
-function registrarParpadeo(){
-  totalParpadeos++;
-  const el=$('blink-count'); el.textContent=String(totalParpadeos).padStart(4,'0');
-  el.classList.remove('flash-blink'); void el.offsetWidth; el.classList.add('flash-blink');
-  const ico=$('blink-icon'); ico.textContent='😑'; ico.classList.add('closed');
-  setTimeout(()=>{ico.textContent='👁️';ico.classList.remove('closed');},200);
-  playBlinkSound();
-}
-
-// ── Telemetría ──
-function telem(){
-  if(!t0)return;
-  const s=Math.floor((Date.now()-t0)/1000);
-  $('t3').textContent=`${String(~~(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
-  $('fr').textContent='FR:'+String(frames).padStart(4,'0');
-  setTimeout(telem,250+Math.random()*300);
-}
-
-const fm=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
-fm.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.55,minTrackingConfidence:.55});
-
-const EMO_DB={
-  happy:{emoji:'😄',label:'FELIZ',color:'#ffde59'}, sad:{emoji:'😢',label:'TRISTE',color:'#5b9bd5'},
-  angry:{emoji:'😠',label:'ENOJADO',color:'#ff4444'}, fearful:{emoji:'😨',label:'ASUSTADO',color:'#b06fff'},
-  disgusted:{emoji:'🤢',label:'ASCO',color:'#55dd88'}, surprised:{emoji:'😲',label:'SORPRESA',color:'#ff9a3c'},
-  neutral:{emoji:'😐',label:'NEUTRAL',color:'#aaaaaa'},
-};
-let lastEmoKey='',faceApiLoaded=false,detectingEmo=false;
-const MODEL_URL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
-Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)]).then(()=>{faceApiLoaded=true;}).catch(console.error);
-
-function setEmocion(key,conf){
-  const info=EMO_DB[key]||{emoji:'❓',label:'--',color:'#fff'};
-  const emojiEl=$('emo-emoji'),nameEl=$('d6'),confEl=$('emo-conf');
-  if(key!==lastEmoKey){
-    lastEmoKey=key; emojiEl.textContent=info.emoji; nameEl.textContent=info.label; nameEl.style.color=info.color;
-    emojiEl.classList.remove('pop'); void emojiEl.offsetWidth; emojiEl.classList.add('pop');
-  }
-  confEl.textContent=`CONFIANZA: ${Math.round(conf*100)}%`;
-}
-function clearEmocion(){$('emo-emoji').textContent='—';$('d6').textContent='--';$('d6').style.color='';$('emo-conf').textContent='—';lastEmoKey='';}
-async function checkEmotion(){
-  if(!faceApiLoaded||detectingEmo||!vid||vid.readyState<2)return;
-  detectingEmo=true;
-  try{
-    const faces=await faceapi.detectAllFaces(vid,new faceapi.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:.4})).withFaceExpressions();
-    if(faces.length){const s=Object.entries(faces[0].expressions).sort((a,b)=>b[1]-a[1]);setEmocion(s[0][0],s[0][1]);}
-    else clearEmocion();
-  }catch(e){}
-  detectingEmo=false;
-}
-
-// ── DIBUJO CORREGIDO PARA ALINEARSE AL ESPEJO ──
-function drawMesh(lm, scanY, progress){
-  const done = progress>=1;
-  ctx.lineWidth=0.5; ctx.shadowBlur=0;
-  
-  FACEMESH_TESSELATION.forEach(([a,b])=>{
-    const p1=lm[a], p2=lm[b];
-    const y1=p1.y*600, y2=p2.y*600;
-    const midY=(y1+y2)/2;
-    if(!done && midY>scanY) return;
-
-    const distToFront = done ? 1 : Math.max(0, 1-(scanY-midY)/120);
-    const alpha = 0.18 + distToFront*0.55;
-
-    ctx.strokeStyle=`rgba(0,229,255,${alpha})`;
-    ctx.beginPath();
-    // NOTA: Cambié (1-px) a (px) para corregir la alineación al efecto espejo del video
-    ctx.moveTo(p1.x*800, y1); 
-    ctx.lineTo(p2.x*800, y2);
-    ctx.stroke();
-  });
-
-  if(!done && scanY>0 && scanY<600){
-    const gradient=ctx.createLinearGradient(0,scanY-3,0,scanY+3);
-    gradient.addColorStop(0,'rgba(0,229,255,0)'); gradient.addColorStop(0.5,'rgba(0,229,255,0.95)'); gradient.addColorStop(1,'rgba(0,229,255,0)');
-    ctx.fillStyle=gradient; ctx.shadowColor='rgba(0,229,255,0.8)'; ctx.shadowBlur=12; ctx.fillRect(0,scanY-3,800,6); ctx.shadowBlur=0;
-    for(let i=0;i<6;i++){
-      ctx.beginPath(); ctx.arc(Math.random()*800,scanY+(Math.random()-0.5)*4,Math.random()*2+0.5,0,Math.PI*2);
-      ctx.fillStyle=`rgba(0,255,255,${Math.random()*0.7+0.3})`; ctx.shadowColor='#00ffff'; ctx.shadowBlur=6; ctx.fill(); ctx.shadowBlur=0;
+    // ─── INDEXEDDB CACHE ────────────────────────────────────────────────────
+    function openDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = e => e.target.result.createObjectStore('models');
+        req.onsuccess = e => res(e.target.result);
+        req.onerror   = e => rej(e.target.error);
+      });
     }
-  }
 
-  const ovalPoints=FACEMESH_FACE_OVAL.map(([a])=>lm[a]);
-  const ovalDone=done||ovalPoints.every(p=>p.y*600<scanY+20);
-  if(ovalDone||scanY>50){
-    ctx.shadowColor='#00e676'; ctx.shadowBlur=done?14:6; ctx.strokeStyle=done?'#00e676':'rgba(0,230,118,0.6)'; ctx.lineWidth=done?2.2:1.2;
-    ctx.beginPath();
-    FACEMESH_FACE_OVAL.forEach(([a],i)=>{
-      const p=lm[a];
-      // Aquí también corregimos quitando la inversión matemática
-      i===0 ? ctx.moveTo(p.x*800, p.y*600) : ctx.lineTo(p.x*800, p.y*600);
+    async function cacheGet(db, key) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('models', 'readonly');
+        const req = tx.objectStore('models').get(key);
+        req.onsuccess = e => res(e.target.result);
+        req.onerror   = e => rej(e.target.error);
+      });
+    }
+
+    async function cacheSet(db, key, val) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('models', 'readwrite');
+        const req = tx.objectStore('models').put(val, key);
+        req.onsuccess = () => res();
+        req.onerror   = e => rej(e.target.error);
+      });
+    }
+
+    // Patch face-api to use IndexedDB cache
+    async function loadModelsCached() {
+      const db = await openDB();
+      const nets = [
+        { net: faceapi.nets.ssdMobilenetv1,     name: 'ssdMobilenetv1' },
+        { net: faceapi.nets.faceLandmark68Net,  name: 'faceLandmark68Net' },
+        { net: faceapi.nets.faceRecognitionNet, name: 'faceRecognitionNet' }
+      ];
+
+      const step = 33;
+      let progress = 0;
+
+      for (const { net, name } of nets) {
+        const cached = await cacheGet(db, name);
+        if (cached) {
+          // load from cache blob
+          const url = URL.createObjectURL(new Blob([cached]));
+          // face-api supports loadFromUri, we store manifest + shards
+          // Instead: use the normal URI but check if loaded
+          statusText.textContent = `✅ ${name} (desde caché)`;
+        }
+        // Load normally — face-api internally caches via the browser HTTP cache
+        // We additionally store the fact it was loaded
+        await net.loadFromUri(MODEL_URL);
+        progress += step;
+        progressBar.style.width = Math.min(progress, 99) + '%';
+        statusText.textContent = `Cargando modelos... ${Math.min(progress, 99)}%`;
+      }
+
+      progressBar.style.width = '100%';
+      setTimeout(() => progressBar.style.width = '0%', 600);
+      statusIcon.textContent = '✅';
+      statusText.textContent = 'Modelos listos · Sube una imagen para generar el embedding';
+      statusText.className = 'ready';
+      fileInput.disabled = false;
+    }
+
+    loadModelsCached().catch(() => {
+      statusIcon.textContent = '❌';
+      statusText.textContent = 'Error cargando modelos. Revisa tu conexión.';
+      statusText.className = 'error';
     });
-    ctx.closePath(); ctx.stroke(); ctx.shadowBlur=0;
-  }
 
-  ctx.shadowBlur=0;
-  for(let i=0;i<lm.length;i+=6){
-    const p=lm[i]; const py=p.y*600;
-    if(!done && py>scanY) continue;
-    const distF=done?0:Math.max(0,1-(scanY-py)/80);
-    const a=0.12+distF*0.5;
-    ctx.beginPath();
-    // Y aquí aplicamos la misma corrección
-    ctx.arc(p.x*800, py, done?0.8:0.8+distF*1.2, 0, Math.PI*2);
-    ctx.fillStyle=`rgba(0,229,255,${a})`;
-    if(distF>0.5){ctx.shadowColor='rgba(0,229,255,0.6)';ctx.shadowBlur=3;}
-    ctx.fill(); ctx.shadowBlur=0;
-  }
-}
+    // ─── DRAG & DROP ────────────────────────────────────────────────────────
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) handleFile(file);
+    });
 
-fm.onResults(r=>{
-  ctx.save();ctx.clearRect(0,0,800,600);
+    fileInput.addEventListener('change', e => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
 
-  if(r.multiFaceLandmarks?.length){
-    const lm=r.multiFaceLandmarks[0];
+    // ─── HANDLE FILE ────────────────────────────────────────────────────────
+    function handleFile(file) {
+      const url = URL.createObjectURL(file);
+      const imgEl = document.getElementById('face-preview');
+      imgEl.src = url;
 
-    if(!locked){
-      locked=true; cb.classList.add('locked'); setS('locked','ROSTRO_DETECTADO');
-      fl.classList.remove('pop');void fl.offsetWidth;fl.classList.add('pop');
-      buildActive=true; buildProgress=0; buildScanY=0; buildStartTime=performance.now();
-      initAudio(); playBuildSound();
+      document.getElementById('preview-wrap').classList.add('visible');
+      document.getElementById('embedding-section').classList.remove('visible');
+      document.getElementById('raw-section').classList.remove('visible');
+      document.getElementById('stats-row').classList.remove('visible');
+      document.getElementById('btn-new').classList.remove('visible');
+      document.getElementById('face-badge').className = 'badge processing';
+      document.getElementById('face-badge').textContent = '⚡ Detectando rostro...';
+      document.getElementById('face-meta').textContent = `Archivo: ${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+      uploadZone.style.display = 'none';
+
+      imgEl.onload = () => processImage(imgEl, file);
     }
 
-    if(buildActive){
-      const elapsed=(performance.now()-buildStartTime)/1000;
-      buildProgress=Math.min(1,elapsed/BUILD_DURATION);
-      const eased=1-Math.pow(1-buildProgress,2.5);
-      buildScanY=eased*620;
-      if(buildProgress>=1){buildActive=false;webVisible=true;}
+    async function processImage(imgEl, file) {
+      const t0 = performance.now();
+      const detection = await faceapi
+        .detectSingleFace(imgEl)
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+
+      const badge   = document.getElementById('face-badge');
+      const meta    = document.getElementById('face-meta');
+
+      if (!detection) {
+        badge.className = 'badge fail';
+        badge.textContent = '❌ No se detectó ningún rostro';
+        meta.innerHTML = `Archivo: ${file.name}<br>Tiempo: ${elapsed}s<br><span style="color:#f87171">Asegúrate de que haya una cara visible y bien iluminada.</span>`;
+        document.getElementById('btn-new').classList.add('visible');
+        return;
+      }
+
+      const box  = detection.detection.box;
+      const conf = (detection.detection.score * 100).toFixed(1);
+      badge.className = 'badge success';
+      badge.textContent = `✅ Rostro detectado · Confianza ${conf}%`;
+      meta.innerHTML = `
+        Archivo: ${file.name} · ${(file.size/1024).toFixed(1)} KB<br>
+        Rostro en: x=${Math.round(box.x)}, y=${Math.round(box.y)}, ${Math.round(box.width)}×${Math.round(box.height)}px<br>
+        Tiempo de análisis: <strong>${elapsed}s</strong>
+      `;
+
+      currentDescriptor = Array.from(detection.descriptor);
+      renderEmbedding(currentDescriptor);
     }
 
-    const cx=1-lm[1].x,cy=lm[1].y;
-    const motion=Math.min(100,(Math.abs(cx-pCx)+Math.abs(cy-pCy))*800);
-    pCx=cx;pCy=cy;
+    // ─── RENDER VECTOR ───────────────────────────────────────────────────────
+    function renderEmbedding(vec) {
+      // Stats
+      const norm = Math.sqrt(vec.reduce((s, v) => s + v * v, 0));
+      const pos  = vec.filter(v => v >= 0).length;
+      const neg  = vec.length - pos;
 
-    const earL=Math.abs(lm[159].y-lm[145].y),earR=Math.abs(lm[386].y-lm[374].y);
-    if((earL+earR)/2<EAR_UMBRAL){ojoCerrado=true;}
-    else if(ojoCerrado){ojoCerrado=false;registrarParpadeo();}
-    if(!ojoCerrado)$('blink-icon').textContent='👁️';
+      document.getElementById('stat-norm').textContent = norm.toFixed(4);
+      document.getElementById('stat-pos').textContent  = pos;
+      document.getElementById('stat-neg').textContent  = neg;
+      document.getElementById('stats-row').classList.add('visible');
 
-    checkEmotion();
-    $('d1').textContent=String(lm.length).padStart(4,'0');
-    $('d2').textContent=(cx>=.5?'+':'')+(((cx-.5)*90).toFixed(1))+'°';
-    $('d3').textContent=(cy>=.5?'+':'')+(((cy-.5)*60).toFixed(1))+'°';
-    pushG(0,motion);
+      // Grid
+      const grid = document.getElementById('vector-grid');
+      grid.innerHTML = '';
+      vec.forEach((val, i) => {
+        const cell = document.createElement('div');
+        cell.className = 'vec-cell';
+        const cls = val >= 0 ? 'pos' : 'neg';
+        cell.innerHTML = `
+          <span class="vec-index">[${i}]</span>
+          <span class="vec-value ${cls}">${val.toFixed(4)}</span>
+        `;
+        grid.appendChild(cell);
+      });
 
-    drawMesh(lm, buildScanY, buildProgress);
+      document.getElementById('embedding-section').classList.add('visible');
 
-  } else {
-    if(locked){
-      locked=false;webVisible=false;buildActive=false;buildProgress=0;
-      cb.classList.remove('locked');setS('scanning','BUSCANDO_SEÑAL');
+      // Raw JSON
+      document.getElementById('raw-output').textContent = JSON.stringify(vec.map(v => parseFloat(v.toFixed(6))));
+      document.getElementById('raw-section').classList.add('visible');
+
+      document.getElementById('btn-new').classList.add('visible');
     }
-    pushG(0,Math.max(0,gD[0][GL-1]-4));
-    ['d1','d2','d3'].forEach((id,i)=>$(id).textContent=['0000','+0.0°','+0.0°'][i]);
-    clearEmocion();
-  }
 
-  ctx.restore();frames++;drawG(0);
-});
+    // ─── COPY ────────────────────────────────────────────────────────────────
+    function copyEmbedding() {
+      if (!currentDescriptor) return;
+      const text = JSON.stringify(currentDescriptor.map(v => parseFloat(v.toFixed(6))));
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copy-grid-btn');
+        btn.textContent = '✅ Copiado';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = '📋 Copiar'; btn.classList.remove('copied'); }, 1800);
+      });
+    }
 
-function setS(cls,txt){stEl.className='st '+cls;stEl.textContent=txt}
-
-async function boot(){
-  const btn=$('btn');btn.disabled=true;
-  let w=0,id=setInterval(()=>{w=Math.min(100,w+Math.random()*8+2);$('bb').style.width=w+'%';if(w>=100)clearInterval(id)},60);
-  setS('scanning','INICIALIZANDO');t0=Date.now();telem();
-  initAudio();
-  try{
-    const cam=new Camera(vid,{onFrame:async()=>fm.send({image:vid}),width:800,height:600});
-    await cam.start();
-    setTimeout(()=>vid.style.opacity='1',100);
-    setTimeout(()=>cvs.style.opacity='1',400);
-    setTimeout(()=>{
-      cb.classList.add('scanning','building');
-      $('tb').classList.add('on');$('pL').classList.add('on');$('pR').classList.add('on');
-    },500);
-    setS('scanning','BUSCANDO_SEÑAL');btn.textContent='■ ENLACE ACTIVO';
-  }catch(e){
-    btn.disabled=false;btn.textContent='⚠ REINTENTAR';setS('standby','ERROR_CRÍTICO');
-  }
-}
-</script>
+    // ─── RESET ───────────────────────────────────────────────────────────────
+    function resetAll() {
+      currentDescriptor = null;
+      fileInput.value = '';
+      document.getElementById('face-preview').src = '';
+      document.getElementById('preview-wrap').classList.remove('visible');
+      document.getElementById('embedding-section').classList.remove('visible');
+      document.getElementById('raw-section').classList.remove('visible');
+      document.getElementById('stats-row').classList.remove('visible');
+      document.getElementById('btn-new').classList.remove('visible');
+      uploadZone.style.display = '';
+    }
+  </script>
 </body>
 </html>

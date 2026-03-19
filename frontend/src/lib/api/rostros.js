@@ -112,3 +112,53 @@ export async function eliminarRostro(empleadoId, rostroId) {
     throw new Error(data.message || 'Error eliminando rostro');
   }
 }
+
+/**
+ * Extrae embedding facial de un video o elemento de imagen
+ * SOLO extrae embedding, NO sube imagen
+ * @param {HTMLVideoElement | HTMLImageElement} mediaElement - Elemento video o imagen
+ * @param {number} maxRetries - Número máximo de intentos (default 3)
+ * @returns {Promise<Array<number> | null>} Array de 128 valores o null si no detecta rostro
+ */
+export async function extraerEmbeddingDelRostro(mediaElement, maxRetries = 3) {
+  try {
+    // Verificar que face-api esté disponible
+    if (!window.faceapi || !window.faceapi.detectSingleFace) {
+      console.error('❌ face-api.js no está disponible en window');
+      return null;
+    }
+
+    // Reintentar hasta maxRetries veces con pequeño delay
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        // Intentar extraer embedding - si los modelos no están listos, fallará gracefully
+        const detection = await window.faceapi
+          .detectSingleFace(mediaElement)
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (detection && detection.descriptor && detection.descriptor.length === 128) {
+          console.log('✓ Embedding extraído exitosamente - 128 dimensiones (intento ' + attempt + ')');
+          return Array.from(detection.descriptor);
+        }
+
+        if (attempt < maxRetries) {
+          console.warn(`⚠️ Intento ${attempt}/${maxRetries}: No se detectó rostro, reintentando...`);
+          // Esperar 400ms antes de reintentar
+          await new Promise(resolve => setTimeout(resolve, 400));
+        }
+      } catch (detectionError) {
+        if (attempt < maxRetries) {
+          console.warn(`⚠️ Intento ${attempt}/${maxRetries}: Error en detección, reintentando...`, detectionError.message);
+          await new Promise(resolve => setTimeout(resolve, 400));
+        }
+      }
+    }
+
+    console.warn('⚠ No se detectó rostro después de ' + maxRetries + ' intentos');
+    return null;
+  } catch (error) {
+    console.warn('⚠️ Error en extraerEmbeddingDelRostro:', error.message);
+    return null;
+  }
+}

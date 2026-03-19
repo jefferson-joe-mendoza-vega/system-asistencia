@@ -1,8 +1,0 @@
-bein mi btabla en mi bd est aocmo en la imagenL 
-
-
-peor lo que armeos e suno pro uno apr aya ponerlo que registre en el abckend aver entonces, ,
-
-empecemos nomas que registr epor el momento hora de turno  y ubicaicon porfavor, 
-
-croe que sra dependiendo del botn que sleccione(entrada/salida), hora sera con la hora dle sistema creo o ais que use una api hora peru, y ubicacion lo que ara sera obtener su ip publica solo eso  , hasta ahi nomas avancemos porfavor eso nada ams , crea el backend por
