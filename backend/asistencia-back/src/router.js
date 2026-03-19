@@ -2,31 +2,27 @@
  * router.js — Mapa de URLs
  * Inyecta el cliente Supabase desde env → cada handler .
  */
-import { Router }            from 'itty-router'
-import { withCors }          from './core/middleware/cors.middleware.js'
-import { withError }         from './core/middleware/error.middleware.js'
-import { getSupabase }       from './infrastructure/database/connection.js'
+import { Router }                  from 'itty-router'
 
-import { empleadosRoutes }   from './modules/empleados/index.js'
-import { asistenciaRoutes }  from './modules/asistencia/index.js'
-import { horarioRoutes }     from './modules/horario/index.js'
-import { reportesRoutes }    from './modules/reportes/index.js'
+import { empleadosRoutes }         from './modules/empleados/index.js'
+import { asistenciaRoutes }        from './modules/asistencia/index.js'
+import { horarioRoutes }           from './modules/horario/index.js'
+import { reportesRoutes }          from './modules/reportes/index.js'
+import { ipsAutorizadasRoutes }    from './modules/ips_autorizadas/index.js'
 
 export const router = Router()
 
-// ── Middleware global: CORS ──────────────────────────────────────────────────
-router.all('*', withCors)
-
-// ── Inyectar supabase en el request para que los handlers lo lean ────────────
-router.all('*', (request, env) => {
-  request.supabase = getSupabase(env)
-})
-
 // ── Módulos ──────────────────────────────────────────────────────────────────
-router.all('/api/empleados/*',  empleadosRoutes.handle)
-router.all('/api/asistencia/*', asistenciaRoutes.handle)
-router.all('/api/horario/*',    horarioRoutes.handle)
-router.all('/api/reportes/*',   reportesRoutes.handle)
+router.all('/api/empleados',           req => empleadosRoutes.fetch(req))
+router.all('/api/empleados/*',         req => empleadosRoutes.fetch(req))
+router.all('/api/asistencia',          req => asistenciaRoutes.fetch(req))
+router.all('/api/asistencia/*',        req => asistenciaRoutes.fetch(req))
+router.all('/api/horario',             req => horarioRoutes.fetch(req))
+router.all('/api/horario/*',           req => horarioRoutes.fetch(req))
+router.all('/api/reportes',            req => reportesRoutes.fetch(req))
+router.all('/api/reportes/*',          req => reportesRoutes.fetch(req))
+router.all('/api/ips-autorizadas',     req => ipsAutorizadasRoutes.fetch(req))
+router.all('/api/ips-autorizadas/*',   req => ipsAutorizadasRoutes.fetch(req))
 
 // ── Health check ─────────────────────────────────────────────────────────────
 router.get('/api/health', () =>
@@ -42,5 +38,3 @@ router.all('*', () =>
     headers: { 'Content-Type': 'application/json' }
   })
 )
-
-router.all('*', withError)

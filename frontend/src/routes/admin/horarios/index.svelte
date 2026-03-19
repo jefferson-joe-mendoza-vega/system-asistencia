@@ -21,7 +21,7 @@
 
 <AdminSidebar active="/admin/horarios" />
 
-<div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
+<div id="main-wrapper" class="overflow-y-auto h-screen bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
   <AdminHeader title="Horarios" subtitle="Gestión de turnos y jornadas laborales" />
 
   <div class="p-5 pb-24 lg:pb-8 space-y-5">

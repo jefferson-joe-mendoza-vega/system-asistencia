@@ -8,6 +8,10 @@
     { href: '/admin/horarios',    icon: 'calendar_month', label: 'Horarios'  },
     { href: '/admin/reportes',    icon: 'bar_chart',     label: 'Reportes'   },
   ];
+
+  const configLinks = [
+    { href: '/admin/configuraciones', icon: 'settings', label: 'Configuraciones' },
+  ];
 </script>
 
 <aside id="sidebar" class="bg-white dark:bg-slate-900 z-50">
@@ -32,6 +36,14 @@
       </a>
     {/each}
 
+    <span class="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 mt-3">Configuración</span>
+    {#each configLinks as link}
+      <a class="sl {active === link.href ? 'active' : ''}" href={link.href}>
+        <span class="material-symbols-outlined text-[20px]">{link.icon}</span>
+        {link.label}
+      </a>
+    {/each}
+
     <span class="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 mt-3">Sistema</span>
     <a class="sl" href="/"><span class="material-symbols-outlined text-[20px]">arrow_back</span>Volver al inicio</a>
   </nav>
@@ -40,7 +52,7 @@
   <div class="p-4 border-t border-slate-100 dark:border-slate-800">
     <div class="flex items-center gap-3">
       <img class="size-8 rounded-full object-cover border-2 border-primary/20"
-        src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf3oUxExFq4uaATfs3zNsTjaKIUlS6J3lc1r1xIJ4lZb_D_E2fdA6Rz44Z6Ovtn-8KbIrx-cvSPxNp0ZfoGvXTwsABeXfLJSINKScqbffIOrWB9fZ-d2QRN8MbN8UIfaQe02XxFfN80D60ushhPi63DjHcpPrEe-8dW266kzDQygMgHQlfAXUhF7kAjlyoQ0G0UoCv2nqXylJxprR5glxc-xHfMn4DYcDtEjAtlU8eMwRwV3FhJ3gUxtIjylCgo7eQviQquseqgjzr"
+        src="https://api.dicebear.com/7.x/avataaars/svg?seed=jefferson"
         alt="Admin">
       <div class="flex-1 min-w-0">
         <p class="text-xs font-bold truncate">Alex Johnson</p>

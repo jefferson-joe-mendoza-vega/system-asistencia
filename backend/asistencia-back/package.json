@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev":    "wrangler dev --port 8787",
+    "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
-    "tail":   "wrangler tail"
+    "tail": "wrangler tail"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.3",
     "itty-router": "^5.0.18"
   },
   "devDependencies": {
-    "wrangler": "^3.99.0"
+    "wrangler": "^4.74.0"
   }
 }

@@ -3,7 +3,7 @@
   <div class="flex items-center gap-3">
     <img
       class="size-12 rounded-full border-2 border-primary/20 object-cover"
-      src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf3oUxExFq4uaATfs3zNsTjaKIUlS6J3lc1r1xIJ4lZb_D_E2fdA6Rz44Z6Ovtn-8KbIrx-cvSPxNp0ZfoGvXTwsABeXfLJSINKScqbffIOrWB9fZ-d2QRN8MbN8UIfaQe02XxFfN80D60ushhPi63DjHcpPrEe-8dW266kzDQygMgHQlfAXUhF7kAjlyoQ0G0UoCv2nqXylJxprR5glxc-xHfMn4DYcDtEjAtlU8eMwRwV3FhJ3gUxtIjylCgo7eQviQquseqgjzr"
+      src="https://api.dicebear.com/7.x/avataaars/svg?seed=jefferson"
       alt="Foto de perfil"
     />
     <div>

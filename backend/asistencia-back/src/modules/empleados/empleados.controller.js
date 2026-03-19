@@ -11,28 +11,39 @@ export class EmpleadosController {
     const limit  = Number(url.searchParams.get('limit') ?? 20)
     const activo = url.searchParams.get('activo')
     const data   = await this.svc.listar({ page, limit, activo: activo !== null ? activo === 'true' : undefined })
+    console.log('[listar] resultado:', data)
     return ok(data)
   }
 
   async obtener(request, { params }) {
-    const data = await this.svc.obtener(Number(params.id))
+    const url = new URL(request.url)
+    const pathSegments = url.pathname.split('/').filter(Boolean)
+    const id = pathSegments[2] // /api/empleados/:id -> [api, empleados, id]
+    const data = await this.svc.obtener(id)
     return ok(data)
   }
 
   async crear(request) {
     const body = await request.json()
+    console.log('[crear] body:', body)
     const data = await this.svc.crear(body)
     return ok(data, 201)
   }
 
   async actualizar(request, { params }) {
+    const url = new URL(request.url)
+    const pathSegments = url.pathname.split('/').filter(Boolean)
+    const id = pathSegments[2] // /api/empleados/:id
     const body = await request.json()
-    const data = await this.svc.actualizar(Number(params.id), body)
+    const data = await this.svc.actualizar(id, body)
     return ok(data)
   }
 
   async eliminar(request, { params }) {
-    await this.svc.eliminar(Number(params.id))
+    const url = new URL(request.url)
+    const pathSegments = url.pathname.split('/').filter(Boolean)
+    const id = pathSegments[2] // /api/empleados/:id
+    await this.svc.eliminar(id)
     return ok({ message: 'Empleado eliminado' })
   }
 }

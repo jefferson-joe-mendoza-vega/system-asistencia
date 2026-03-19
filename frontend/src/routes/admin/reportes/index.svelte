@@ -32,7 +32,7 @@
 
 <AdminSidebar active="/admin/reportes" />
 
-<div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
+<div id="main-wrapper" class="overflow-y-auto h-screen bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
   <AdminHeader title="Reportes" subtitle="Estadísticas mensuales y exportaciones" />
 
   <div class="p-5 pb-24 lg:pb-8 space-y-6">

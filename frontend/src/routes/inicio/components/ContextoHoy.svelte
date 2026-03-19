@@ -1,23 +1,23 @@
 <script>
-  /**
-   * ContextoHoy — Subcomponente de Inicio
-   * Expone dos métodos al padre vía bind:this:
-   *   - animar()  → ejecuta la secuencia de animación completa
-   *   - reset()   → vuelve al estado inicial
-   */
-
   const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-  export let visible = false
+  let { visible = $bindable(false) } = $props()
 
   let containerEl
 
-  /** Anima cada tarjeta en secuencia (idéntico al JS original) */
+  /** Anima tarjetas hasta la de escaneo facial, luego abre el escáner */
   export async function animar() {
-    await sleep(50) // espera que svelte renderice {#if visible}
+    if (!containerEl) {
+      console.error('containerEl no está disponible')
+      return
+    }
+    
+    await sleep(100)
     const cards = [...containerEl.querySelectorAll('.cc')]
 
-    for (const card of cards) {
+    // Animar tarjetas 0, 1 (Inicio de turno, Ubicación)
+    for (let i = 0; i < 2; i++) {
+      const card = cards[i]
       // 1. Fade-in + slide-up
       card.classList.remove('opacity-0', 'translate-y-4')
       card.classList.add('opacity-100', 'translate-y-0')
@@ -47,7 +47,60 @@
         }
         await sleep(250)
       }
+      currentCardIndex = i
     }
+
+    // Guardar posición para reanudar después
+    sessionStorage.setItem('contextoCardIndex', '2')
+
+    // Abrir escáner
+    window.location.href = '/escaner?quick=true'
+  }
+
+  /** Continúa la animación desde la tarjeta de escaneo facial (índice 2) */
+  export async function continuarAnimacion() {
+    if (!containerEl) return
+    
+    await sleep(50)
+    const cards = [...containerEl.querySelectorAll('.cc')]
+
+    // Continuar desde tarjeta 2 (Escaneo Facial) y tarjeta 3 (Dispositivo)
+    for (let i = 2; i < cards.length; i++) {
+      const card = cards[i]
+      // 1. Fade-in + slide-up
+      card.classList.remove('opacity-0', 'translate-y-4')
+      card.classList.add('opacity-100', 'translate-y-0')
+      await sleep(200)
+
+      // 2. Dibuja el borde SVG
+      const path = card.querySelector('.bp')
+      if (path) {
+        const rect = path.getBoundingClientRect()
+        const perim = (rect.width + rect.height) * 2
+        path.style.strokeDasharray = perim
+        path.style.strokeDashoffset = perim
+        void path.offsetWidth // force reflow
+        path.style.transition = 'stroke-dashoffset 0.6s ease-in-out'
+        path.style.strokeDashoffset = '0'
+        await sleep(600)
+
+        // 3. Desvanece el borde
+        path.style.transition = 'opacity 0.3s'
+        path.style.opacity = '0'
+
+        // 4. Aparece el check
+        const sc = card.querySelector('.sc')
+        if (sc) {
+          sc.classList.remove('scale-0', 'opacity-0')
+          sc.classList.add('scale-100', 'opacity-100')
+        }
+        await sleep(250)
+      }
+      currentCardIndex = i
+    }
+
+    // Limpiar sessionStorage
+    sessionStorage.removeItem('contextoCardIndex')
   }
 
   /** Resetea todas las tarjetas al estado inicial */

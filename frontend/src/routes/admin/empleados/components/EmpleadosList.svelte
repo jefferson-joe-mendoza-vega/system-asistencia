@@ -1,6 +1,11 @@
 <script>
-  // Datos de ejemplo (vendrán del API)
-  let { empleados = [], onEditar, onNuevo, onRostros } = $props();
+  let { empleados = [], onEditar, onNuevo, onRostros, onEliminar } = $props();
+
+  let busqueda = $state('');
+
+  const empleadosFiltrados = $derived(
+    empleados.filter(e => e.nombre.toLowerCase().includes(busqueda.toLowerCase()))
+  );
 
   const badge = (activo) => activo
     ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
@@ -9,48 +14,75 @@
 
 <div class="space-y-5">
   <!-- Toolbar -->
-  <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+  <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
     <div>
-      <h2 class="font-bold text-base">Empleados</h2>
-      <p class="text-xs text-slate-400">{empleados.length} registros totales</p>
+      <h2 class="font-bold text-lg">Directorio de Empleados</h2>
+      <p class="text-sm text-slate-400">Gestiona al personal, sus horarios y biometría.</p>
     </div>
-    <button onclick={onNuevo}
-      class="flex items-center gap-2 px-4 py-2.5 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary/90 active:scale-95 transition shadow-sm">
-      <span class="material-symbols-outlined text-[18px]">person_add</span>
-      Nuevo empleado
-    </button>
+    <div class="flex gap-3 w-full sm:w-auto">
+      <div class="relative flex-1 sm:w-64">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">search</span>
+        <input 
+          type="text" 
+          bind:value={busqueda} 
+          placeholder="Buscar empleado..." 
+          class="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition"
+        />
+      </div>
+      <button onclick={onNuevo}
+        class="flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary/90 active:scale-95 transition shadow-sm shrink-0">
+        <span class="material-symbols-outlined text-[18px]">person_add</span>
+        <span class="hidden sm:inline">Nuevo empleado</span>
+      </button>
+    </div>
   </div>
 
   <!-- Stats -->
-  <div class="grid grid-cols-3 gap-3">
-    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 text-center">
-      <p class="text-2xl font-bold text-primary">{empleados.length}</p>
-      <p class="text-xs text-slate-400 mt-0.5">Total</p>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 flex items-center justify-between">
+      <div>
+        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Total</p>
+        <p class="text-2xl font-bold text-slate-800 dark:text-slate-100">{empleados.length}</p>
+      </div>
+      <div class="size-10 rounded-full bg-blue-50 dark:bg-blue-900/20 text-blue-500 flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">groups</span>
+      </div>
     </div>
-    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 text-center">
-      <p class="text-2xl font-bold text-green-600">{empleados.filter(e => e.activo).length}</p>
-      <p class="text-xs text-slate-400 mt-0.5">Activos</p>
+    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 flex items-center justify-between">
+      <div>
+        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Activos</p>
+        <p class="text-2xl font-bold text-slate-800 dark:text-slate-100">{empleados.filter(e => e.activo).length}</p>
+      </div>
+      <div class="size-10 rounded-full bg-green-50 dark:bg-green-900/20 text-green-500 flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
+      </div>
     </div>
-    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 text-center">
-      <p class="text-2xl font-bold text-violet-600">{empleados.filter(e => e.embeddings > 0).length}</p>
-      <p class="text-xs text-slate-400 mt-0.5">Con rostro</p>
+    <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-4 flex items-center justify-between">
+      <div>
+        <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Con Rostro</p>
+        <p class="text-2xl font-bold text-slate-800 dark:text-slate-100">{empleados.filter(e => e.embeddings > 0).length}</p>
+      </div>
+      <div class="size-10 rounded-full bg-violet-50 dark:bg-violet-900/20 text-violet-500 flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">face_retouching_natural</span>
+      </div>
     </div>
   </div>
 
   <!-- Tabla -->
   <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden">
     <!-- Cabecera (desktop) -->
-    <div class="hidden lg:grid grid-cols-[2.5fr_1fr_1fr_1.5fr_auto] gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-700/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
+    <div class="hidden lg:grid grid-cols-[2fr_1fr_1fr_1.5fr_1fr_auto] gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-700/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
       <span>Empleado</span>
       <span>Estado</span>
       <span>Rostros</span>
       <span>Turno asignado</span>
+      <span>Registro</span>
       <span>Acciones</span>
     </div>
 
     <div class="divide-y divide-slate-100 dark:divide-slate-700/60">
-      {#each empleados as emp}
-        <div class="flex flex-col lg:grid lg:grid-cols-[2.5fr_1fr_1fr_1.5fr_auto] gap-3 lg:gap-4 px-5 py-4 hover:bg-slate-50/70 dark:hover:bg-slate-700/20 transition-colors">
+      {#each empleadosFiltrados as emp}
+        <div class="flex flex-col lg:grid lg:grid-cols-[2fr_1fr_1fr_1.5fr_1fr_auto] gap-3 lg:gap-4 px-5 py-4 hover:bg-slate-50/70 dark:hover:bg-slate-700/20 transition-colors">
 
           <!-- Empleado -->
           <div class="flex items-center gap-3">
@@ -105,13 +137,18 @@
           <!-- Turno (desktop) -->
           <div class="hidden lg:flex items-center">
             {#if emp.turno}
-              <span class="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+              <span class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[16px] text-slate-400">schedule</span>
                 {emp.turno}
               </span>
             {:else}
               <span class="text-xs text-slate-400">Sin turno</span>
             {/if}
+          </div>
+
+          <!-- Fecha Registro (desktop) -->
+          <div class="hidden lg:flex items-center text-xs text-slate-500 dark:text-slate-400">
+            {new Date(emp.creado_en).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
           </div>
 
           <!-- Acciones -->
@@ -126,7 +163,8 @@
               class="size-8 flex items-center justify-center rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-500 transition-colors">
               <span class="material-symbols-outlined text-[18px]">edit</span>
             </button>
-            <button title="Eliminar"
+            <button onclick={() => onEliminar(emp)}
+              title="Eliminar"
               class="size-8 flex items-center justify-center rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-400 transition-colors">
               <span class="material-symbols-outlined text-[18px]">delete</span>
             </button>
@@ -135,11 +173,19 @@
         </div>
       {/each}
 
-      {#if empleados.length === 0}
+      {#if empleadosFiltrados.length === 0}
         <div class="py-16 text-center">
           <span class="material-symbols-outlined text-slate-300 dark:text-slate-600 text-[48px]">group_off</span>
-          <p class="mt-3 text-slate-400 text-sm">No hay empleados registrados</p>
-          <button onclick={onNuevo} class="mt-4 text-primary text-sm font-semibold hover:underline">+ Agregar el primero</button>
+          <p class="mt-3 text-slate-400 text-sm">
+            {#if empleados.length === 0}
+              No hay empleados registrados
+            {:else}
+              No se encontraron resultados para "{busqueda}"
+            {/if}
+          </p>
+          {#if empleados.length === 0}
+            <button onclick={onNuevo} class="mt-4 text-primary text-sm font-semibold hover:underline">+ Agregar el primero</button>
+          {/if}
         </div>
       {/if}
     </div>

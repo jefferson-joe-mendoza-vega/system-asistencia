@@ -6,6 +6,7 @@
     { href: '/admin/asistencia', icon: 'fact_check',    label: 'Asistencia' },
     { href: '/admin/horarios',   icon: 'calendar_month', label: 'Horarios'  },
     { href: '/admin/reportes',   icon: 'bar_chart',     label: 'Reportes'   },
+    { href: '/admin/configuraciones', icon: 'settings', label: 'Configuraciones' },
   ];
 </script>
 

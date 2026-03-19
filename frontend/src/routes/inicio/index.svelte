@@ -1,5 +1,6 @@
 <script>
   // Importamos todos los subcomponentes (Micro-frontends)
+  import { onMount, tick } from 'svelte';
   import Sidebar           from '../../lib/Sidebar.svelte'
   import HeaderMobile      from './components/HeaderMobile.svelte'
   import HeaderDesktop     from './components/HeaderDesktop.svelte'
@@ -18,40 +19,57 @@
   let overlayExitoRef
 
   let contextoVisible = false
+  let overlayMostrandose = false
 
   // Lógica principal de registro de asistencia
   async function registrar() {
-    // Si ya está abierto, lo cerramos y reseteamos
-    if (contextoVisible) {
-      contextoVisible = false
-      if (contextoHoyRef) contextoHoyRef.reset()
-      return
+    // Mostrar ContextoHoy simplemente, sin complicaciones
+    contextoVisible = true;
+    
+    // Esperar a que se renderice
+    await tick();
+    
+    // Luego comenzar animación
+    if (contextoHoyRef) {
+      await contextoHoyRef.animar();
     }
-
-    // 1. Mostrar ContextoHoy
-    contextoVisible = true
-
-    // 2. Ejecutar la animación dentro de ContextoHoy
-    // Usamos setTimeout corto para dar tiempo a que Svelte monte el componente en el DOM
-    setTimeout(async () => {
-      if (contextoHoyRef) {
-        await contextoHoyRef.animar()
-        
-        // 3. Pequeña pausa
-        await new Promise(r => setTimeout(r, 300))
-        
-        // 4. Mostrar overlay de éxito
-        if (overlayExitoRef) {
-          await overlayExitoRef.mostrar()
-        }
-
-        // 5. Ocultar ContextoHoy al terminar
-        await new Promise(r => setTimeout(r, 200))
-        contextoVisible = false
-        contextoHoyRef.reset()
-      }
-    }, 50)
   }
+
+  // Cuando regresa del escaner, continuar la animación
+  onMount(async () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('verificacion') === 'completa') {
+      // Mostrar ContextoHoy para que sus elementos estén en el DOM
+      contextoVisible = true;
+
+      // Guardar flag para que ContextoHoy sepa que debe continuar
+      sessionStorage.setItem('contextoDebeConti', 'true');
+
+      // Limpiar parámetro de query
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  // Mostrar overlay cuando la animación se complete
+  $effect(() => {
+    if (contextoVisible) {
+      const animacionCompleta = sessionStorage.getItem('contextoAnimacionCompleta')
+      if (animacionCompleta === 'true') {
+        sessionStorage.removeItem('contextoAnimacionCompleta')
+        
+        setTimeout(async () => {
+          if (overlayExitoRef) {
+            await overlayExitoRef.mostrar()
+            
+            // Ocultar después de 2 segundos
+            await new Promise(r => setTimeout(r, 2000))
+            contextoVisible = false
+            if (contextoHoyRef) contextoHoyRef.reset()
+          }
+        }, 300)
+      }
+    }
+  })
 </script>
 
 <!-- Estilos base globales cargados en app.css -->
@@ -76,7 +94,7 @@
       <!-- Pasamos la función 'registrar' al StatusCard -->
       <StatusCard onRegistrar={registrar} />
       
-      <ContextoHoy bind:this={contextoHoyRef} visible={contextoVisible} />
+      <ContextoHoy bind:this={contextoHoyRef} bind:visible={contextoVisible} />
       
       <ActividadHoy />
       <AsistenciaSemanal mobile={true} />

@@ -36,11 +36,10 @@
 
 <AdminSidebar active="/admin" />
 
-<div id="main-wrapper" class="bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100">
+<div id="main-wrapper" class="overflow-y-auto bg-bg dark:bg-slate-900 font-display text-slate-900 dark:text-slate-100 h-screen">
   <AdminHeader title="Dashboard" subtitle="Resumen general del sistema de asistencia" />
 
-  <div class="p-5 pb-24 lg:pb-5 space-y-6">
-
+  <div class="p-5 pb-24 lg:pb-8 space-y-6">
     <!-- KPIs -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {#each kpis as kpi}

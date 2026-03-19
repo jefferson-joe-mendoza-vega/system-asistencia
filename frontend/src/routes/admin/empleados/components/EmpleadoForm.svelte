@@ -14,10 +14,13 @@
     if (!nombre.trim()) { error = 'El nombre es obligatorio'; return }
     error = ''
     saving = true
-    // En producción: llamar al API
-    await new Promise(r => setTimeout(r, 600)) // simula latencia
-    saving = false
-    onGuardar?.({ nombre: nombre.trim(), activo, turno_id: turnoId || null })
+    try {
+      await onGuardar?.({ nombre: nombre.trim(), activo, turno_id: turnoId || null })
+    } catch (e) {
+      error = e?.message ?? 'No se pudo guardar el empleado'
+    } finally {
+      saving = false
+    }
   }
 </script>
 
@@ -37,6 +40,22 @@
 
   <!-- Card de formulario -->
   <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 space-y-5">
+
+    {#if esEditar}
+    <div class="flex items-center gap-2 mb-2 pb-4 border-b border-slate-100 dark:border-slate-700">
+      <div class="size-10 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">
+        {empleado.nombre.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase()}
+      </div>
+      <div>
+        <p class="text-xs text-slate-400">ID del empleado</p>
+        <p class="text-xs font-mono bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-600 dark:text-slate-300 mt-1">{empleado.id}</p>
+      </div>
+      <div class="ml-auto text-right">
+        <p class="text-xs text-slate-400">Registrado el</p>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">{new Date(empleado.creado_en).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
+      </div>
+    </div>
+    {/if}
 
     <!-- Nombre -->
     <div>

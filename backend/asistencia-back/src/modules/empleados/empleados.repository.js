@@ -11,6 +11,7 @@ export class EmpleadosRepository {
     const { data, error } = await q
       .order('nombre', { ascending: true })
       .range((page - 1) * limit, page * limit - 1)
+    console.log('[findAll] query params:', { page, limit, activo }, 'error:', error, 'data length:', data?.length)
     if (error) throw error
     return data
   }
@@ -22,10 +23,10 @@ export class EmpleadosRepository {
     return data
   }
 
-  async create({ nombre, activo = true }) {
+  async create({ id, nombre, activo = true }) {
     const { data, error } = await this.db
       .from(EmpleadoModel.TABLE)
-      .insert({ nombre, activo })
+      .insert({ id, nombre, activo })
       .select().single()
     if (error) throw error
     return data

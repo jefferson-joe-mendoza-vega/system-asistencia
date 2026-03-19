@@ -9,12 +9,45 @@
   import CameraBox from './components/CameraBox.svelte';
   import Controls from './components/Controls.svelte';
 
+  // ────────────────────────────────────────────────────────
+  // MODO ESCANEO RÁPIDO (para registrar entrada)
+  // ────────────────────────────────────────────────────────
+  let modoEscaneo = false;
+  let tiempoEscaneo = 3; // segundos
+  let progreso = 0; // 0-100
+
+  async function iniciarEscaneoRapido() {
+    const duracion = tiempoEscaneo * 1000; // ms
+    const inicio = Date.now();
+
+    const interval = setInterval(() => {
+      const transcurrido = Date.now() - inicio;
+      progreso = Math.min(100, (transcurrido / duracion) * 100);
+
+      if (progreso >= 100) {
+        clearInterval(interval);
+        // Regresar a inicio después de completar
+        setTimeout(() => {
+          window.location.href = '/?verificacion=completa';
+        }, 300);
+      }
+    }, 50);
+  }
+
   let checkInterval;
   let animFrame1;
   let t0Timeout;
   let telemTimeout;
 
   onMount(() => {
+    // Detectar si viene en modo escaneo rápido
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('quick')) {
+      modoEscaneo = true;
+      iniciarEscaneoRapido();
+      return; // No inicializar el escaneo normal
+    }
+
     const initializeApp = () => {
       const $ = id => document.getElementById(id);
 
@@ -337,24 +370,95 @@
 </svelte:head>
 
 <div class="escaner-fs escaner-app">
-  <a href="/" class="close-btn">
-    <span class="material-symbols-outlined shrink-0 text-[20px]">close</span> Cerrar
-  </a>
+  {#if modoEscaneo}
+    <!-- PANTALLA DE ESCANEO RÁPIDO -->
+    <div class="fixed inset-0 bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 flex flex-col items-center justify-center z-50 overflow-hidden">
+      <!-- Fondo animado -->
+      <div class="absolute inset-0 overflow-hidden">
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/4 right-1/4 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl animate-pulse" style="animation-delay: 0.5s;"></div>
+      </div>
 
-  <audio id="scan-sound" src="https://cdn.freesound.org/previews/411/411130_5121236-lq.mp3" preload="auto"></audio>
-  
-  <Background />
+      <!-- Contenido -->
+      <div class="relative z-10 flex flex-col items-center gap-8">
+        <!-- Ícono oscilante -->
+        <div class="relative">
+          <div class="w-32 h-32 rounded-full border-4 border-cyan-400/30 flex items-center justify-center"
+               style="animation: pulse-border 2s ease-in-out infinite;">
+            <div class="w-28 h-28 rounded-full border-3 border-cyan-400 flex items-center justify-center"
+                 style="animation: rotate-slow 3s linear infinite;">
+              <span class="text-5xl">👤</span>
+            </div>
+          </div>
+          <!-- Pulso exterior -->
+          <div class="absolute inset-0 rounded-full border-2 border-cyan-400/20"
+               style="animation: pulse-ring 1.5s ease-out infinite;"></div>
+        </div>
 
-  <div class="root">
-    <TopBar />
-    <Telemetry />
+        <!-- Texto -->
+        <div class="text-center">
+          <h2 class="text-white text-3xl font-bold mb-2">Escaneando Rostro</h2>
+          <p class="text-cyan-300/70 text-sm">Verificando identidad...</p>
+        </div>
+
+        <!-- Barra de progreso -->
+        <div class="w-48 h-1.5 bg-slate-800 rounded-full overflow-hidden shadow-lg">
+          <div class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-200"
+               style="width: {progreso}%;">
+          </div>
+        </div>
+
+        <!-- Porcentaje -->
+        <div class="text-cyan-400 font-semibold text-lg">{Math.round(progreso)}%</div>
+
+        <!-- Mensaje de estado -->
+        {#if progreso < 50}
+          <p class="text-white/60 text-xs text-center max-w-xs">Analizar características faciales...</p>
+        {:else if progreso < 80}
+          <p class="text-white/60 text-xs text-center max-w-xs">Comparar con registro guardado...</p>
+        {:else}
+          <p class="text-green-400/80 text-xs text-center max-w-xs animate-pulse">¡Rostro verificado exitosamente!</p>
+        {/if}
+      </div>
+
+      <style>
+        @keyframes rotate-slow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-border {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.1); opacity: 0.7; }
+        }
+
+        @keyframes pulse-ring {
+          0% { transform: scale(0.9); opacity: 0.8; }
+          100% { transform: scale(1.4); opacity: 0; }
+        }
+      </style>
+    </div>
+  {:else}
+    <!-- MODO ESCANEO NORMAL -->
+    <a href="/" class="close-btn">
+      <span class="material-symbols-outlined shrink-0 text-[20px]">close</span> Cerrar
+    </a>
+
+    <audio id="scan-sound" src="https://cdn.freesound.org/previews/411/411130_5121236-lq.mp3" preload="auto"></audio>
     
-    <div class="sl">
+    <Background />
+
+    <div class="root">
+      <TopBar />
+      <Telemetry />
+      
+      <div class="sl">
         <LeftPanel />
         <CameraBox />
         <RightPanel />
+      </div>
+      
+      <Controls />
     </div>
-    
-    <Controls />
-  </div>
+  {/if}
 </div>

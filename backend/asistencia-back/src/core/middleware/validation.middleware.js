@@ -1,6 +1,6 @@
 // core/middleware/validation.middleware.js
 // Middleware ligero para verificar que el body sea JSON válido
-export async function withValidation(request) {
+export async function withValidation(request, env, ctx, params, handler) {
   const ct = request.headers.get('Content-Type') ?? ''
   if (!ct.includes('application/json')) {
     return new Response(
@@ -19,4 +19,6 @@ export async function withValidation(request) {
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     )
   }
+  // Continúa al siguiente handler
+  return handler(request, env, ctx, params)
 }

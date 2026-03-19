@@ -22,9 +22,7 @@ export class EmpleadosService {
     const { ok, errors } = EmpleadoModel.validate(data)
     if (!ok) throw new AppError(errors.join(', '), 400)
 
-    const existe = await this.repo.findByEmail(data.email)
-    if (existe) throw new AppError('Ya existe un empleado con ese email', 409)
-
+    // Removido temporalmente findByEmail porque la estructura usa solo nombre, activo y creado_en
     return this.repo.create(data)
   }
 

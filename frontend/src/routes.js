@@ -6,11 +6,12 @@ import Historial from './routes/historial/index.svelte'
 import Horario   from './routes/horario/index.svelte'
 
 // Panel Admin
-import AdminDashboard  from './routes/admin/index.svelte'
-import AdminEmpleados  from './routes/admin/empleados/index.svelte'
-import AdminAsistencia from './routes/admin/asistencia/index.svelte'
-import AdminHorarios   from './routes/admin/horarios/index.svelte'
-import AdminReportes   from './routes/admin/reportes/index.svelte'
+import AdminDashboard      from './routes/admin/index.svelte'
+import AdminEmpleados      from './routes/admin/empleados/index.svelte'
+import AdminAsistencia     from './routes/admin/asistencia/index.svelte'
+import AdminHorarios       from './routes/admin/horarios/index.svelte'
+import AdminReportes       from './routes/admin/reportes/index.svelte'
+import AdminConfiguraciones from './routes/admin/configuraciones/index.svelte'
 
 export const rutas = {
   // App de empleados
@@ -20,9 +21,10 @@ export const rutas = {
   '/horario':   Horario,
 
   // Panel administrativo
-  '/admin':             AdminDashboard,
-  '/admin/empleados':   AdminEmpleados,
-  '/admin/asistencia':  AdminAsistencia,
-  '/admin/horarios':    AdminHorarios,
-  '/admin/reportes':    AdminReportes,
+  '/admin':                    AdminDashboard,
+  '/admin/empleados':          AdminEmpleados,
+  '/admin/asistencia':         AdminAsistencia,
+  '/admin/horarios':           AdminHorarios,
+  '/admin/reportes':           AdminReportes,
+  '/admin/configuraciones':    AdminConfiguraciones,
 }

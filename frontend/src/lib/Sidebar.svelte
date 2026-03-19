@@ -4,7 +4,7 @@
 
 <aside id="sidebar" class="bg-white dark:bg-slate-900 z-50">
     <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
-        <img class="size-9 rounded-full border-2 border-primary/20 object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf3oUxExFq4uaATfs3zNsTjaKIUlS6J3lc1r1xIJ4lZb_D_E2fdA6Rz44Z6Ovtn-8KbIrx-cvSPxNp0ZfoGvXTwsABeXfLJSINKScqbffIOrWB9fZ-d2QRN8MbN8UIfaQe02XxFfN80D60ushhPi63DjHcpPrEe-8dW266kzDQygMgHQlfAXUhF7kAjlyoQ0G0UoCv2nqXylJxprR5glxc-xHfMn4DYcDtEjAmb4DYcDtEjAtlU8eMwRwV3FhJ3gUxtIjylCgo7eQviQquseqgjzr" alt="Foto de perfil"> 
+        <img class="size-9 rounded-full border-2 border-primary/20 object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=jefferson" alt="Foto de perfil"> 
         <div>
             <p class="text-[11px] text-slate-400">Buenos días,</p> 
             <p class="text-sm font-bold">Alex Johnson</p>
