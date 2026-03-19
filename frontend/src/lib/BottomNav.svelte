@@ -33,10 +33,10 @@
         </a> 
         
         <!-- Perfil -->
-        <a class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors" href="#">
+        <button type="button" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
             <span class="material-symbols-outlined">person</span> 
             <span class="text-[10px] font-bold uppercase tracking-wider">Perfil</span>
-        </a>
+        </button>
         
     </div>
 </nav>

@@ -3,11 +3,15 @@
 </script>
 
 {#if mostrar}
-  <div class="fixed inset-0 bg-black/30 dark:bg-black/50 z-40 flex items-center justify-center p-4" onclick={onCancelar}>
-    <div 
-      class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-sm w-full border border-slate-100 dark:border-slate-700"
-      onclick={e => e.stopPropagation()}
-    >
+  <div class="fixed inset-0 z-40 flex items-center justify-center p-4">
+    <button
+      type="button"
+      class="absolute inset-0 bg-black/30 dark:bg-black/50"
+      aria-label="Cerrar diálogo"
+      onclick={onCancelar}
+    ></button>
+
+    <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-sm w-full border border-slate-100 dark:border-slate-700">
       <!-- Encabezado -->
       <div class="p-6 border-b border-slate-100 dark:border-slate-700">
         <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">{titulo}</h2>

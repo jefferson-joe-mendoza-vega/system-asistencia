@@ -29,4 +29,4 @@
   let Component = $derived(rutas[currentPath] || rutas['/']);
 </script>
 
-<svelte:component this={Component} />
+<Component />

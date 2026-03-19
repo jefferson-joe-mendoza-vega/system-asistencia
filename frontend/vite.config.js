@@ -4,4 +4,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [svelte()],
+  build: {
+    outDir: 'build',  // Cambiar de 'dist' a 'build' para Firebase Hosting
+    emptyOutDir: true
+  }
 })

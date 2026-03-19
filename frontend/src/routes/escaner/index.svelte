@@ -100,15 +100,84 @@
   let t0Timeout;
   let telemTimeout;
 
+  // 🎯 FUNCIÓN PARA CAPTURAR EMBEDDING CON FACE-API
+  async function captureEmbedding() {
+    if (!window.faceapi) {
+      console.error('❌ face-api no está disponible');
+      return false;
+    }
+
+    const vid = document.getElementById('v');
+    if (!vid || vid.videoHeight === 0) {
+      console.error('❌ Video no está disponible o no tiene frames');
+      return false;
+    }
+
+    try {
+      console.log('📸 Capturando embedding del video...');
+      
+      let detection;
+      // Reintentar hasta 3 veces por si el primer frame no capta el rostro
+      for (let i = 0; i < 3; i++) {
+        detection = await window.faceapi
+          .detectSingleFace(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+          
+        if (detection && detection.descriptor) break;
+        await new Promise(r => setTimeout(r, 200)); // esperar 200ms antes del próximo intento
+      }
+
+      if (!detection || !detection.descriptor) {
+        console.error('❌ No se detectó rostro en el video después de 3 intentos');
+        return false;
+      }
+
+      const descriptor = detection.descriptor;
+      if (descriptor.length !== 128) {
+        console.error(`❌ Descriptor inválido: ${descriptor.length} dimensiones`);
+        return false;
+      }
+
+      embeddingCapturado = Array.from(descriptor);
+      console.log('📸 ✅ Embedding capturado - 128 dimensiones');
+      return true;
+    } catch (error) {
+      console.error('❌ Error capturando embedding:', error.message);
+      return false;
+    }
+  }
+
   // 🎯 Función para cargar face-api SOLO UNA VEZ globalmente - VERSIÓN MEJORADA
   async function loadFaceApiOnce() {
     return new Promise((resolve) => {
+      const loadModels = async () => {
+        try {
+          if (!window._faceApiModelsLoaded) {
+            console.log('⏳ Cargando modelos de face-api...');
+            const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+            await Promise.all([
+              window.faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL), // <--- SE AÑADIÓ ESTE MODELO
+              window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+              window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+              window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+            ]);
+            window._faceApiModelsLoaded = true;
+            console.log('✅ Modelos de face-api cargados correctamente');
+          }
+          resolve();
+        } catch (error) {
+          console.error('❌ Error cargando modelos de face-api:', error);
+          resolve();
+        }
+      };
+
       // 1️⃣ PRIMERO: Verificar si el script ya está en el DOM
       const existingScript = document.querySelector('script[src*="face-api.js"]');
       if (existingScript && window.faceapi) {
         console.log('✅ face-api.js ya está en el DOM y cargado');
         window._faceApiLoaded = true;
-        resolve();
+        loadModels();
         return;
       }
 
@@ -118,7 +187,7 @@
         const checkInterval = setInterval(() => {
           if (window.faceapi && window._faceApiLoaded) {
             clearInterval(checkInterval);
-            resolve();
+            loadModels();
           }
         }, 100);
         return;
@@ -137,8 +206,8 @@
             if (window.faceapi) {
               window._faceApiLoaded = true;
               window._faceApiLoading = false;
-              console.log('✅ face-api.js cargado y disponible');
-              resolve();
+              console.log('✅ face-api.js script cargado');
+              loadModels();
             }
           }, 100);
         } catch (e) {
@@ -161,6 +230,23 @@
   onMount(async () => {
     // Cargar face-api ANTES de inicializar la app
     await loadFaceApiOnce();
+
+    // 🎯 Exponer función global para que Controls.svelte pueda usarla
+    window._captureAndRegister = async () => {
+      if (yaRegistrado) {
+        console.warn('⚠️ Ya se está procesando un evento');
+        return;
+      }
+      
+      const success = await captureEmbedding();
+      if (success) {
+        console.log('🎯 Iniciando registro de evento...');
+        registrarYVolverAInicio();
+      } else {
+        embeddingCapturado = null;
+        console.error('❌ No se pudo capturar embedding, reintenta');
+      }
+    };
 
     // Leer tipo de evento (entrada/salida) del URL si viene desde inicio
     const params = new URLSearchParams(window.location.search);
@@ -324,6 +410,7 @@
       }
       
       let faceApiLoaded = window._faceApiReady || false; // Variable local que refleja el estado global
+      let lastEmoKey = '';
 
       function setEmocion(key, conf) {
         const info = EMO_DB[key] || { emoji: '❓', label: '--', color: '#fff' };
@@ -419,6 +506,7 @@
           if(!locked) {
             // 🎯 INICIO DEL SCAN: Limpiar embedding y marcar que estamos escaneando
             embeddingCapturado = null;
+            embeddingCapturado = null;
             scanInProgress = true;
             locked = true; cb.classList.add('locked'); setS('locked', 'ROSTRO_DETECTADO');
             fl.classList.remove('pop'); void fl.offsetWidth; fl.classList.add('pop');
@@ -432,29 +520,23 @@
             const eased = 1 - Math.pow(1 - buildProgress, 2.5);
             buildScanY = eased * 620;
             
-            // 🎯 SIMPLE: Extraer embedding UNA VEZ durante el scan (0.3 a 0.9)
+            // 🎯 CAPTURA SIMPLE: detectar during scan y guardar embedding
             if(buildProgress > 0.3 && buildProgress < 0.9 && !embeddingCapturado && window.faceapi && vid) {
-              try {
-                // Detectar rostro en el video
-                window.faceapi.detectAllFaces(vid)
-                  .withFaceLandmarks()
-                  .withFaceDescriptors()
-                  .then(detections => {
-                    // Si se encontró rostro y no hemos capturado embedding aún
-                    if (detections && detections.length > 0 && !embeddingCapturado) {
-                      const descriptor = detections[0].descriptor;
-                      if (descriptor && descriptor.length === 128) {
-                        embeddingCapturado = Array.from(descriptor);
-                        console.log('📸 ✅ Embedding capturado - 128 dimensiones');
-                      }
+              window.faceapi.detectAllFaces(vid)
+                .withFaceLandmarks()
+                .withFaceDescriptors()
+                .then(detections => {
+                  if (detections && detections.length > 0 && !embeddingCapturado) {
+                    const desc = detections[0].descriptor;
+                    if (desc && desc.length === 128) {
+                      embeddingCapturado = Array.from(desc);
+                      console.log('📸 ✅ Embedding capturado - 128 dimensiones');
                     }
-                  })
-                  .catch(e => {
-                    // Silenciar errores - es normal que falle en algunos frames
-                  });
-              } catch(e) {
-                // Silenciar
-              }
+                  }
+                })
+                .catch(() => {
+                  // silenciar - es normal fallar en algunos frames
+                });
             }
             
             if(buildProgress >= 1) { 

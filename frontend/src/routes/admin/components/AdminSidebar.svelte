@@ -58,9 +58,9 @@
         <p class="text-xs font-bold truncate">Alex Johnson</p>
         <p class="text-[10px] text-slate-400">Administrador</p>
       </div>
-      <a class="sl !p-2 !text-red-400 hover:!bg-red-50 hover:!text-red-500 shrink-0" href="#">
+      <button type="button" class="sl !p-2 !text-red-400 hover:!bg-red-50 hover:!text-red-500 shrink-0">
         <span class="material-symbols-outlined text-[18px]">logout</span>
-      </a>
+      </button>
     </div>
   </div>
 </aside>

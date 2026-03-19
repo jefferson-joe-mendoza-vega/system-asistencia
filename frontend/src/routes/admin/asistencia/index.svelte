@@ -239,13 +239,13 @@
           {#if filtroRango === 'custom'}
             <div class="flex gap-3 flex-wrap">
               <div>
-                <label class="text-xs font-semibold text-slate-500 block mb-1">Desde</label>
-                <input type="date" bind:value={fechaInicio}
+                <label for="fecha-inicio" class="text-xs font-semibold text-slate-500 block mb-1">Desde</label>
+                <input id="fecha-inicio" type="date" bind:value={fechaInicio}
                   class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/30" />
               </div>
               <div>
-                <label class="text-xs font-semibold text-slate-500 block mb-1">Hasta</label>
-                <input type="date" bind:value={fechaFin}
+                <label for="fecha-fin" class="text-xs font-semibold text-slate-500 block mb-1">Hasta</label>
+                <input id="fecha-fin" type="date" bind:value={fechaFin}
                   class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/30" />
               </div>
             </div>

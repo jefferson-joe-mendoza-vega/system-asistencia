@@ -3,7 +3,7 @@
 
   let { visible = $bindable(false) } = $props()
 
-  let containerEl
+  let containerEl = $state(null)
   let currentCardIndex = 0
 
   /** Anima tarjetas hasta la de escaneo facial, luego abre el escáner */

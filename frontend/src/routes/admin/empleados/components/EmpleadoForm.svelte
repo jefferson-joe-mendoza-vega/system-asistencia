@@ -4,11 +4,17 @@
   // Modo: 'nuevo' si no hay empleado, 'editar' si hay
   const esEditar = $derived(empleado !== null)
 
-  let nombre  = $state(empleado?.nombre  ?? '')
-  let activo  = $state(empleado?.activo  ?? true)
-  let turnoId = $state(empleado?.turno_id ?? '')
+  let nombre  = $state('')
+  let activo  = $state(true)
+  let turnoId = $state('')
   let saving  = $state(false)
   let error   = $state('')
+
+  $effect(() => {
+    nombre = empleado?.nombre ?? ''
+    activo = empleado?.activo ?? true
+    turnoId = empleado?.turno_id ?? ''
+  })
 
   async function guardar() {
     if (!nombre.trim()) { error = 'El nombre es obligatorio'; return }
@@ -78,7 +84,7 @@
         <p class="text-sm font-semibold">Estado del empleado</p>
         <p class="text-xs text-slate-400">Determina si puede marcar asistencia</p>
       </div>
-      <button onclick={() => activo = !activo}
+      <button type="button" onclick={() => activo = !activo} aria-label="Alternar estado del empleado" aria-pressed={activo}
         class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200
           {activo ? 'bg-green-500 shadow-[0_0_0_3px_rgba(34,197,94,0.15)]' : 'bg-slate-300 dark:bg-slate-600'}">
         <span class="inline-block size-4 transform rounded-full bg-white shadow-sm transition-transform duration-200

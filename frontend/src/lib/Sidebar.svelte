@@ -18,11 +18,11 @@
         <a class="sl {active === '/horario' ? 'active' : ''}" href="/horario"><span class="material-symbols-outlined text-[20px]">calendar_month</span>Horario</a> 
         
         <span class="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 mt-3">Cuenta</span> 
-        <a class="sl" href="#"><span class="material-symbols-outlined text-[20px]">help</span>Ayuda</a> 
-        <a class="sl" href="#"><span class="material-symbols-outlined text-[20px]">settings</span>Configuración</a>
+        <button type="button" class="sl"><span class="material-symbols-outlined text-[20px]">help</span>Ayuda</button>
+        <button type="button" class="sl"><span class="material-symbols-outlined text-[20px]">settings</span>Configuración</button>
     </nav> 
     
     <div class="p-3 border-t border-slate-100 dark:border-slate-800">
-        <a class="sl !text-red-400 hover:!bg-red-50 hover:!text-red-500" href="#"><span class="material-symbols-outlined text-[20px]">logout</span>Cerrar sesión</a>
+        <button type="button" class="sl !text-red-400 hover:!bg-red-50 hover:!text-red-500"><span class="material-symbols-outlined text-[20px]">logout</span>Cerrar sesión</button>
     </div>
 </aside>
