@@ -28,7 +28,9 @@
         clearInterval(interval);
         // Regresar a inicio después de completar
         setTimeout(() => {
-          window.location.href = '/?verificacion=completa';
+          window.history.pushState(null, '', '/?verificacion=completa')
+          const event = new PopStateEvent('popstate')
+          window.dispatchEvent(event)
         }, 300);
       }
     }, 50);

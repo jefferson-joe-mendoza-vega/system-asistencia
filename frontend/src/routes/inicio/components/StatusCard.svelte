@@ -1,6 +1,7 @@
 <script>
-  // Callback que llama el padre cuando se presiona el botón
-  export let onRegistrar = () => {}
+  // Callbacks que llama el padre cuando se presionan los botones
+  export let onRegistrarEntrada = () => {}
+  export let onRegistrarSalida = () => {}
 </script>
 
 <!-- Tarjeta de estado de asistencia con gradiente azul -->
@@ -19,16 +20,28 @@
       <p class="text-white/60 text-xs hidden lg:block">Se requiere verificación biométrica</p>
     </div>
 
-    <!-- Botón de registro -->
-    <button
-      id="btn-registrar"
-      on:click={onRegistrar}
-      class="w-full lg:w-auto px-6 py-4 bg-white text-primary font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-blue-50 active:scale-[0.98] transition-all whitespace-nowrap"
-    >
-      <span class="material-symbols-outlined">fingerprint</span>
-      <span class="lg:hidden">Iniciar jornada / Registrar entrada</span>
-      <span class="hidden lg:inline">Registrar entrada</span>
-    </button>
+    <!-- Botones de entrada y salida -->
+    <div class="flex flex-col lg:flex-row gap-3 w-full lg:w-auto">
+      <button
+        id="btn-registrar-entrada"
+        on:click={onRegistrarEntrada}
+        class="px-6 py-4 bg-white text-primary font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-blue-50 active:scale-[0.98] transition-all whitespace-nowrap"
+      >
+        <span class="material-symbols-outlined">fingerprint</span>
+        <span class="lg:hidden">Registrar entrada</span>
+        <span class="hidden lg:inline">Entrada</span>
+      </button>
+
+      <button
+        id="btn-registrar-salida"
+        on:click={onRegistrarSalida}
+        class="px-6 py-4 bg-white/20 text-white font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-white/30 active:scale-[0.98] transition-all whitespace-nowrap border border-white/30"
+      >
+        <span class="material-symbols-outlined">logout</span>
+        <span class="lg:hidden">Registrar salida</span>
+        <span class="hidden lg:inline">Salida</span>
+      </button>
+    </div>
 
     <p class="text-center text-white/70 text-xs mt-3 lg:hidden">Se requiere verificación biométrica</p>
   </div>

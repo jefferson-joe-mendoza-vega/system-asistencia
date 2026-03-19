@@ -14,10 +14,11 @@
       if (a && a.origin === window.location.origin) {
         e.preventDefault();
         window.history.pushState(null, '', a.pathname);
-        currentPath = window.location.pathname;
+        currentPath = a.pathname; // Actualizar inmediatamente
       }
     };
     window.addEventListener('click', clickHandler);
+    window.addEventListener('popstate', onPopState);
 
     return () => {
       window.removeEventListener('popstate', onPopState);
