@@ -42,6 +42,18 @@ export class AsistenciaService {
     return this.repo.buscarEmpleadoPorEmbedding(data.embedding)
   }
 
+  /**
+   * Registra o actualiza el embedding de un empleado
+   * @param {object} data - { empleado_id, nombre, embedding: [...] }
+   */
+  async registrarEmbedding(data) {
+    const { empleado_id, nombre, embedding } = data
+    if (!empleado_id || !nombre || !Array.isArray(embedding) || embedding.length !== 128) {
+      throw new AppError('Datos inválidos: empleado_id, nombre y embedding (128 valores) requeridos', 400)
+    }
+    return this.repo.registrarOActualizarEmbedding(empleado_id, nombre, embedding)
+  }
+
   // ── Resumen ───────────────────────────────────────────────────────────────
 
   /**

@@ -24,17 +24,6 @@
   let contextoVisible = false
   let overlayMostrandose = false
   let tipoRegistroActual = 'entrada' // Almacenar tipo (entrada/salida) para pasar al escáner
-  let mostrarLoginModal = false
-  let inputEmpleadoId = ''
-
-  function guardarEmpleadoId() {
-    if (inputEmpleadoId.trim()) {
-      localStorage.setItem('empleado_id', inputEmpleadoId.trim());
-      console.log('✓ Empleado ID guardado:', inputEmpleadoId);
-      mostrarLoginModal = false;
-      inputEmpleadoId = '';
-    }
-  }
 
   // Lógica principal de registro de asistencia (ENTRADA)
   async function registrarEntrada() {
@@ -73,13 +62,6 @@
 
   // Cuando regresa del escaner, continuar la animación
   onMount(async () => {
-    // Verificar si existe empleado_id, si no, mostrar modal de login
-    const empleadoIdGuardado = localStorage.getItem('empleado_id');
-    if (!empleadoIdGuardado) {
-      mostrarLoginModal = true;
-      return; // No continuar hasta que establezca empleado_id
-    }
-
     const params = new URLSearchParams(window.location.search);
     if (params.get('verificacion') === 'completa') {
       // Mostrar ContextoHoy para que sus elementos estén en el DOM
@@ -209,31 +191,6 @@
 
 <!-- Modal de Confirmación -->
 <ConfirmDialog bind:this={confirmDialogRef} />
-
-<!-- Modal Login (Seleccionar Empleado ID) -->
-{#if mostrarLoginModal}
-  <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-in">
-      <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Ingresa tu ID de Empleado</h3>
-      <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">Se necesita para registrar tu asistencia</p>
-      
-      <input 
-        type="text" 
-        bind:value={inputEmpleadoId}
-        placeholder="Ej: emp-001 o tu UUID"
-        class="w-full px-4 py-2 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white mb-4 focus:outline-none focus:ring-2 focus:ring-primary"
-      />
-      
-      <button
-        on:click={guardarEmpleadoId}
-        disabled={!inputEmpleadoId.trim()}
-        class="w-full px-4 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        Continuar
-      </button>
-    </div>
-  </div>
-{/if}
 
 <style>
   /* Cualquier estilo adicional específico de esta vista */

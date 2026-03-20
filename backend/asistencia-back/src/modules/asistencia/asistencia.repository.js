@@ -71,27 +71,141 @@ export class AsistenciaRepository {
   }
 
   /**
-   * Busca el empleado más similar usando pgvector
-   * Llama a la función SQL: identificar_empleado(embedding, umbral)
+   * Busca el empleado más similar por embedding facial
+   * Calcula similitud de coseno en JavaScript
    */
   async buscarEmpleadoPorEmbedding(embedding) {
-    const { data, error } = await this.db.rpc('identificar_empleado', {
-      embedding_input: embedding,
-      umbral_minimo: 0.85  // Umbral de confianza
-    })
+    // 1️⃣ Obtener todos los embeddings de empleados desde datos_faciales
+    const { data: registros, error: fetchError } = await this.db
+      .from('datos_faciales')
+      .select('empleado_id, face_embedding')
+    
+    if (fetchError) {
+      console.error('❌ Error obtener embeddings:', fetchError)
+      throw fetchError
+    }
 
+    // Filtrar registros sin embedding (en lugar de hacerlo en BD)
+    const registrosConEmbedding = (registros || []).filter(r => r.face_embedding !== null)
+
+    if (registrosConEmbedding.length === 0) {
+      return { empleado_id: null, nombre: null, confianza: 0, razon: 'No hay empleados registrados' }
+    }
+
+    // 2️⃣ Función para calcular similitud de coseno
+    const cosineSimilarity = (a, b) => {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+        return 0
+      }
+      let dotProduct = 0, magA = 0, magB = 0
+      for (let i = 0; i < a.length; i++) {
+        dotProduct += a[i] * b[i]
+        magA += a[i] * a[i]
+        magB += b[i] * b[i]
+      }
+      magA = Math.sqrt(magA)
+      magB = Math.sqrt(magB)
+      if (magA === 0 || magB === 0) return 0
+      return dotProduct / (magA * magB)
+    }
+
+    // 3️⃣ Calcular similitud con cada embedding y encontrar el mejor
+    let mejorEmpleadoId = null
+    let mejorConfianza = -1
+    const umbralMinimo = 0.7
+
+    for (const reg of registrosConEmbedding) {
+      let storedEmbedding = reg.face_embedding
+      
+      // Si es string (JSON), parsear
+      if (typeof storedEmbedding === 'string') {
+        try {
+          storedEmbedding = JSON.parse(storedEmbedding)
+        } catch (e) {
+          console.warn(`⚠️ No se pudo parsear embedding de ${reg.empleado_id}`)
+          continue
+        }
+      }
+
+      // Si es array, calcular similitud
+      if (Array.isArray(storedEmbedding) && storedEmbedding.length === 128) {
+        const similitud = cosineSimilarity(embedding, storedEmbedding)
+        
+        if (similitud > mejorConfianza) {
+          mejorConfianza = similitud
+          mejorEmpleadoId = reg.empleado_id
+        }
+      }
+    }
+
+    // 4️⃣ Si no encontramos coincidencia, retornar error
+    if (!mejorEmpleadoId || mejorConfianza < umbralMinimo) {
+      return { 
+        empleado_id: null, 
+        nombre: null, 
+        confianza: mejorConfianza, 
+        razon: `Confianza insuficiente: ${(Math.max(0, mejorConfianza) * 100).toFixed(1)}%` 
+      }
+    }
+
+    // 5️⃣ Obtener datos del empleado
+    const { data: emp, error: empError } = await this.db
+      .from('empleados')
+      .select('id, nombre')
+      .eq('id', mejorEmpleadoId)
+      .single()
+    
+    if (empError || !emp) {
+      return { 
+        empleado_id: mejorEmpleadoId, 
+        nombre: 'Desconocido', 
+        confianza: mejorConfianza 
+      }
+    }
+
+    console.log(`✅ Empleado identificado: ${emp.nombre} (similitud: ${(mejorConfianza * 100).toFixed(1)}%)`)
+    return { 
+      empleado_id: emp.id, 
+      nombre: emp.nombre, 
+      confianza: mejorConfianza 
+    }
+  }
+
+  // ── RESUMEN ────────────────────────────────────────────────────────────────
+
+  /**
+   * Registra o actualiza el embedding de un empleado en datos_faciales
+   */
+  async registrarOActualizarEmbedding(empleado_id, nombre, embedding) {
+    // 1️⃣ Verificar que el empleado existe
+    const { data: emp, error: empError } = await this.db
+      .from('empleados')
+      .select('id, nombre')
+      .eq('id', empleado_id)
+      .single()
+    
+    if (empError || !emp) {
+      throw new Error(`Empleado ${empleado_id} no existe`)
+    }
+
+    // 2️⃣ Insertar o actualizar en datos_faciales
+    const { data, error } = await this.db
+      .from('datos_faciales')
+      .upsert({ 
+        empleado_id, 
+        face_embedding: embedding,
+        face_image: null // Opcional: guardar URL de imagen si es necesario
+      }, { onConflict: 'empleado_id' })
+      .select()
+      .single()
+    
     if (error) {
-      console.error('❌ Error identificando empleado:', error)
+      console.error('❌ Error registrando embedding:', error)
       throw error
     }
-
-    if (!data || data.length === 0) {
-      return { empleado_id: null, nombre: null, confianza: 0, razon: 'Rostro no reconocido o confianza baja' }
-    }
-
-    const { empleado_id, nombre, confianza } = data[0]
-    console.log(`✅ Empleado identificado: ${nombre} (confianza: ${(confianza * 100).toFixed(1)}%)`)
-    return { empleado_id, nombre, confianza }
+    
+    console.log(`✅ Embedding registrado para ${emp.nombre}`)
+    return data
   }
 
   // ── RESUMEN ────────────────────────────────────────────────────────────────

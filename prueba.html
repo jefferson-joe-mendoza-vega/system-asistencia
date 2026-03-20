@@ -1,632 +1,76 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Face Scan · Embedding 128D</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
-
-  :root {
-    --bg: #020608;
-    --panel: #060d12;
-    --cyan: #00f5d4;
-    --green: #39ff14;
-    --red: #ff2d55;
-    --dim: #1a3340;
-    --text: #c8e6f0;
-    --glow: 0 0 12px var(--cyan), 0 0 30px rgba(0,245,212,.25);
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Share Tech Mono', monospace;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 24px 16px 40px;
-    background-image:
-      linear-gradient(rgba(0,245,212,.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,245,212,.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
-
-  header {
-    text-align: center;
-    margin-bottom: 28px;
-  }
-  header h1 {
-    font-family: 'Orbitron', sans-serif;
-    font-size: clamp(1.4rem, 4vw, 2.2rem);
-    font-weight: 900;
-    color: var(--cyan);
-    text-shadow: var(--glow);
-    letter-spacing: .12em;
-  }
-  header p {
-    font-size: .72rem;
-    color: #4a7a8a;
-    letter-spacing: .2em;
-    margin-top: 4px;
-  }
-
-  .main {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    justify-content: center;
-    width: 100%;
-    max-width: 960px;
-  }
-
-  /* ── Camera panel ── */
-  .cam-panel {
-    position: relative;
-    width: 480px;
-    max-width: 100%;
-    border: 1px solid var(--dim);
-    background: #030a0e;
-    border-radius: 4px;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px #0a2233, 0 0 40px rgba(0,245,212,.08);
-  }
-  .cam-label {
-    font-family: 'Orbitron', sans-serif;
-    font-size: .6rem;
-    letter-spacing: .25em;
-    color: var(--cyan);
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--dim);
-    opacity: .7;
-  }
-  .video-wrap {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 4/3;
-    background: #000;
-  }
-  #video {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-    transform: scaleX(-1); /* mirror */
-  }
-  #overlay {
-    position: absolute; inset: 0;
-    pointer-events: none;
-  }
-
-  /* Scan line animation */
-  .scan-line {
-    position: absolute; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
-    opacity: 0;
-    animation: scan 2.4s linear infinite;
-    box-shadow: 0 0 8px var(--cyan);
-  }
-  @keyframes scan {
-    0%   { top: 0%;   opacity: 0; }
-    5%   { opacity: .8; }
-    95%  { opacity: .8; }
-    100% { top: 100%; opacity: 0; }
-  }
-
-  /* Corner brackets */
-  .corner { position: absolute; width: 26px; height: 26px; opacity: .5; }
-  .corner.tl { top: 10px; left: 10px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
-  .corner.tr { top: 10px; right: 10px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
-  .corner.bl { bottom: 10px; left: 10px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
-  .corner.br { bottom: 10px; right: 10px; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
-
-  .status-bar {
-    padding: 8px 12px;
-    font-size: .65rem;
-    color: #4a7a8a;
-    border-top: 1px solid var(--dim);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  #status-dot {
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: var(--dim);
-    display: inline-block;
-    margin-right: 6px;
-    transition: background .3s, box-shadow .3s;
-  }
-  #status-dot.active  { background: var(--green); box-shadow: 0 0 8px var(--green); }
-  #status-dot.scanning { background: var(--cyan);  box-shadow: 0 0 8px var(--cyan); animation: pulse 1s ease-in-out infinite; }
-  #status-dot.error   { background: var(--red);   box-shadow: 0 0 8px var(--red); }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
-
-  /* ── Buttons ── */
-  .btn-row {
-    display: flex; gap: 10px; padding: 12px;
-    border-top: 1px solid var(--dim);
-  }
-  .btn {
-    flex: 1;
-    font-family: 'Orbitron', sans-serif;
-    font-size: .62rem;
-    letter-spacing: .15em;
-    padding: 10px 8px;
-    border: 1px solid var(--dim);
-    background: transparent;
-    color: var(--cyan);
-    cursor: pointer;
-    border-radius: 2px;
-    transition: all .2s;
-    text-transform: uppercase;
-  }
-  .btn:hover:not(:disabled) {
-    background: rgba(0,245,212,.08);
-    border-color: var(--cyan);
-    box-shadow: var(--glow);
-  }
-  .btn:disabled { opacity: .3; cursor: not-allowed; }
-  .btn.primary {
-    border-color: var(--cyan);
-    color: var(--bg);
-    background: var(--cyan);
-    font-weight: 700;
-    box-shadow: 0 0 14px rgba(0,245,212,.4);
-  }
-  .btn.primary:hover:not(:disabled) {
-    background: #00ffe8;
-    box-shadow: 0 0 24px rgba(0,245,212,.7);
-  }
-
-  /* ── Embedding panel ── */
-  .embed-panel {
-    flex: 1;
-    min-width: 260px;
-    max-width: 440px;
-    border: 1px solid var(--dim);
-    background: var(--panel);
-    border-radius: 4px;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 0 40px rgba(0,245,212,.05);
-  }
-  .embed-label {
-    font-family: 'Orbitron', sans-serif;
-    font-size: .6rem;
-    letter-spacing: .25em;
-    color: var(--cyan);
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--dim);
-    opacity: .7;
-    display: flex;
-    justify-content: space-between;
-  }
-  #dim-counter { color: var(--green); }
-
-  .embed-grid {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-  }
-  .embed-grid::-webkit-scrollbar { width: 4px; }
-  .embed-grid::-webkit-scrollbar-thumb { background: var(--dim); }
-
-  .cell {
-    background: #0a1a22;
-    border: 1px solid #0f2530;
-    border-radius: 2px;
-    padding: 4px 2px;
-    text-align: center;
-    font-size: .56rem;
-    color: #2a5a70;
-    transition: all .4s;
-    min-height: 38px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-  .cell .idx { font-size: .45rem; color: #1a3a50; margin-bottom: 2px; }
-  .cell .val { font-size: .62rem; color: #2a5a70; }
-  .cell.filled .val { color: var(--cyan); }
-  .cell.filled { border-color: var(--dim); background: #071520; }
-  .cell.hot { border-color: var(--cyan) !important; box-shadow: 0 0 6px rgba(0,245,212,.3); }
-
-  /* copy bar */
-  .copy-bar {
-    border-top: 1px solid var(--dim);
-    padding: 10px 12px;
-    display: flex; gap: 8px;
-  }
-  #copy-btn { flex: 1; }
-  #dl-btn { flex: 1; }
-
-  /* loading overlay */
-  #loading {
-    position: fixed; inset: 0;
-    background: rgba(2,6,8,.92);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-  }
-  .loader-ring {
-    width: 64px; height: 64px;
-    border: 2px solid var(--dim);
-    border-top-color: var(--cyan);
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-    box-shadow: 0 0 20px rgba(0,245,212,.3);
-    margin-bottom: 20px;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #load-msg {
-    font-family: 'Orbitron', sans-serif;
-    font-size: .75rem;
-    color: var(--cyan);
-    letter-spacing: .2em;
-    text-align: center;
-  }
-
-  /* face box on canvas */
-  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-
-  /* alert */
-  #alert {
-    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-    background: var(--red); color: #fff;
-    font-family: 'Orbitron', sans-serif; font-size: .65rem;
-    padding: 10px 20px; border-radius: 3px;
-    display: none; z-index: 200;
-    letter-spacing: .1em;
-    box-shadow: 0 0 20px rgba(255,45,85,.5);
-  }
-</style>
+  <meta charset="UTF-8">
+  <title>Capturar Foto</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f4f4f4;
+      padding: 20px;
+    }
+    video, canvas {
+      border: 2px solid #333;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+    button {
+      margin: 10px;
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #007bff;
+      color: white;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+  </style>
 </head>
 <body>
 
-<div id="loading">
-  <div class="loader-ring"></div>
-  <div id="load-msg">CARGANDO MODELOS DE IA…</div>
-</div>
+  <h2>Tomar Foto</h2>
 
-<div id="alert"></div>
+  <video id="video" autoplay></video>
+  <br>
 
-<header>
-  <h1>⬡ FACE SCAN</h1>
-  <p>SISTEMA DE EMBEDDING FACIAL · 128 DIMENSIONES</p>
-</header>
+  <button onclick="tomarFoto()">Capturar</button>
+  <button onclick="descargarFoto()">Descargar</button>
 
-<div class="main">
+  <br><br>
+  <canvas id="canvas"></canvas>
 
-  <!-- Camera -->
-  <div class="cam-panel">
-    <div class="cam-label">▶ FEED · CÁMARA ACTIVA</div>
-    <div class="video-wrap">
-      <video id="video" autoplay muted playsinline></video>
-      <canvas id="overlay"></canvas>
-      <div class="scan-line" id="scan-line" style="display:none"></div>
-      <div class="corner tl"></div>
-      <div class="corner tr"></div>
-      <div class="corner bl"></div>
-      <div class="corner br"></div>
-    </div>
-    <div class="status-bar">
-      <span><span id="status-dot"></span><span id="status-txt">Iniciando…</span></span>
-      <span id="face-info">—</span>
-    </div>
-    <div class="btn-row">
-      <button class="btn" id="start-btn" disabled>INICIAR CAM</button>
-      <button class="btn" id="auto-btn" disabled>AUTO: ON</button>
-      <button class="btn primary" id="scan-btn" disabled>⬡ CAPTURAR</button>
-    </div>
-  </div>
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
 
-  <!-- Embedding -->
-  <div class="embed-panel">
-    <div class="embed-label">
-      <span>FACE DESCRIPTOR</span>
-      <span><span id="dim-counter">0</span> / 128 dims</span>
-    </div>
-    <div class="embed-grid" id="embed-grid"></div>
-    <div class="copy-bar">
-      <button class="btn" id="copy-btn" disabled>COPIAR JSON</button>
-      <button class="btn" id="dl-btn" disabled>DESCARGAR .JSON</button>
-    </div>
-  </div>
+    // Acceder a la cámara
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => {
+        video.srcObject = stream;
+      })
+      .catch(err => {
+        alert("No se pudo acceder a la cámara");
+        console.error(err);
+      });
 
-</div>
-
-<!-- face-api.js desde CDN -->
-<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-<script>
-const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
-
-const video      = document.getElementById('video');
-const overlayC   = document.getElementById('overlay');
-const ctx        = overlayC.getContext('2d');
-const scanLine   = document.getElementById('scan-line');
-const statusDot  = document.getElementById('status-dot');
-const statusTxt  = document.getElementById('status-txt');
-const faceInfo   = document.getElementById('face-info');
-const startBtn   = document.getElementById('start-btn');
-const scanBtn    = document.getElementById('scan-btn');
-const copyBtn    = document.getElementById('copy-btn');
-const dlBtn      = document.getElementById('dl-btn');
-const autoBtn    = document.getElementById('auto-btn');
-const embedGrid  = document.getElementById('embed-grid');
-const loadingEl  = document.getElementById('loading');
-const loadMsg    = document.getElementById('load-msg');
-const alertEl    = document.getElementById('alert');
-
-let descriptor       = null;
-let detecting        = false;
-let autoCapture      = true;
-let lastCapture      = 0;
-const COOLDOWN       = 3000;   // ms entre capturas automáticas
-const CONF_THRESHOLD = 0.75;   // confianza mínima para capturar
-
-function showAlert(msg) {
-  alertEl.textContent = msg;
-  alertEl.style.display = 'block';
-  setTimeout(() => alertEl.style.display = 'none', 3500);
-}
-
-function setStatus(state, txt, info = '') {
-  statusDot.className = state;
-  statusTxt.textContent = txt;
-  faceInfo.textContent = info;
-}
-
-// Build empty embedding grid
-function buildGrid() {
-  embedGrid.innerHTML = '';
-  for (let i = 0; i < 128; i++) {
-    const cell = document.createElement('div');
-    cell.className = 'cell';
-    cell.id = `c${i}`;
-    cell.innerHTML = `<div class="idx">${String(i).padStart(3,'0')}</div><div class="val">——</div>`;
-    embedGrid.appendChild(cell);
-  }
-}
-
-function fillGrid(desc) {
-  desc.forEach((v, i) => {
-    const cell = document.getElementById(`c${i}`);
-    const val  = v.toFixed(4);
-    cell.querySelector('.val').textContent = val;
-    cell.classList.add('filled');
-    // highlight high-magnitude cells
-    if (Math.abs(v) > 0.15) cell.classList.add('hot');
-    else cell.classList.remove('hot');
-  });
-  dimCounter.textContent = 128;
-}
-
-// Sync canvas size to video
-function syncCanvas() {
-  overlayC.width  = video.videoWidth  || 640;
-  overlayC.height = video.videoHeight || 480;
-}
-
-// Draw detections on canvas (mirrored to match video)
-function drawDetection(det) {
-  ctx.clearRect(0, 0, overlayC.width, overlayC.height);
-  if (!det) return;
-  const box = det.detection.box;
-  // mirror X
-  const mx = overlayC.width - box.x - box.width;
-  ctx.save();
-  ctx.strokeStyle = '#00f5d4';
-  ctx.lineWidth = 2;
-  ctx.shadowColor = '#00f5d4';
-  ctx.shadowBlur = 8;
-  ctx.strokeRect(mx, box.y, box.width, box.height);
-  // confidence
-  ctx.fillStyle = '#00f5d4';
-  ctx.font = '11px Share Tech Mono';
-  ctx.fillText(`CONF ${(det.detection.score * 100).toFixed(1)}%`, mx, box.y - 6);
-  ctx.restore();
-}
-
-// Draw countdown ring around face box
-function drawCountdown(det, progress) {
-  ctx.clearRect(0, 0, overlayC.width, overlayC.height);
-  if (!det) return;
-  const box = det.detection.box;
-  const mx  = overlayC.width - box.x - box.width;
-  ctx.save();
-
-  // face box
-  ctx.strokeStyle = progress > 0 ? `rgba(57,255,20,${0.4 + progress * 0.6})` : '#00f5d4';
-  ctx.lineWidth   = 2;
-  ctx.shadowColor = ctx.strokeStyle;
-  ctx.shadowBlur  = 10;
-  ctx.strokeRect(mx, box.y, box.width, box.height);
-
-  // progress arc on top-right corner of box
-  if (progress > 0) {
-    const cx = mx + box.width;
-    const cy = box.y;
-    const r  = 14;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-    ctx.strokeStyle = '#39ff14';
-    ctx.lineWidth   = 3;
-    ctx.shadowColor = '#39ff14';
-    ctx.shadowBlur  = 12;
-    ctx.stroke();
-  }
-
-  // label
-  ctx.fillStyle   = '#00f5d4';
-  ctx.shadowBlur  = 0;
-  ctx.font        = '11px Share Tech Mono';
-  const label = progress > 0
-    ? `CAPTURANDO ${Math.round(progress * 100)}%`
-    : `CONF ${(det.detection.score * 100).toFixed(1)}%`;
-  ctx.fillText(label, mx, box.y - 6);
-  ctx.restore();
-}
-
-// Live detection loop
-let captureStartTime = 0;
-const HOLD_TIME = 800; // ms the face must be held before auto-capture fires
-
-async function liveDetect() {
-  if (!detecting) return;
-  syncCanvas();
-  const det = await faceapi
-    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-    .withFaceLandmarks()
-    .withFaceDescriptor();
-
-  const now = Date.now();
-
-  if (det) {
-    const conf = det.detection.score;
-    scanBtn.disabled = false;
-
-    if (autoCapture && conf >= CONF_THRESHOLD && now - lastCapture > COOLDOWN) {
-      if (captureStartTime === 0) captureStartTime = now;
-      const elapsed  = now - captureStartTime;
-      const progress = Math.min(elapsed / HOLD_TIME, 1);
-      drawCountdown(det, progress);
-      setStatus('scanning', 'LEYENDO ROSTRO…', `${Math.round(progress * 100)}%`);
-
-      if (elapsed >= HOLD_TIME) {
-        // AUTO CAPTURE
-        captureStartTime = 0;
-        lastCapture      = now;
-        descriptor       = Array.from(det.descriptor);
-        fillGrid(descriptor);
-        copyBtn.disabled = false;
-        dlBtn.disabled   = false;
-        setStatus('scanning', '✓ EMBEDDING CAPTURADO', `${descriptor.length} dims`);
-        // flash green on grid
-        document.querySelectorAll('.cell.filled').forEach(c => {
-          c.style.transition = 'background .1s';
-          c.style.background = 'rgba(57,255,20,.15)';
-          setTimeout(() => c.style.background = '', 300);
-        });
-      }
-    } else {
-      captureStartTime = 0;
-      drawCountdown(det, 0);
-      const coolLeft = Math.max(0, COOLDOWN - (now - lastCapture));
-      const info = autoCapture && coolLeft > 0
-        ? `Próx. en ${(coolLeft / 1000).toFixed(1)}s`
-        : `Score: ${(conf * 100).toFixed(0)}%`;
-      setStatus('scanning', 'ROSTRO DETECTADO', info);
+    function tomarFoto() {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
     }
-  } else {
-    captureStartTime = 0;
-    setStatus('active', 'BUSCANDO ROSTRO…', '—');
-    ctx.clearRect(0, 0, overlayC.width, overlayC.height);
-    scanBtn.disabled = true;
-  }
-  requestAnimationFrame(liveDetect);
-}
 
-// Auto-capture toggle
-autoBtn.addEventListener('click', () => {
-  autoCapture = !autoCapture;
-  autoBtn.textContent = autoCapture ? 'AUTO: ON' : 'AUTO: OFF';
-  autoBtn.style.borderColor = autoCapture ? 'var(--green)' : 'var(--dim)';
-  autoBtn.style.color       = autoCapture ? 'var(--green)' : '';
-  autoBtn.style.boxShadow   = autoCapture ? '0 0 10px rgba(57,255,20,.3)' : '';
-  captureStartTime = 0;
-});
+    function descargarFoto() {
+      const link = document.createElement('a');
+      link.download = 'foto.png';
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+  </script>
 
-// ── LOAD MODELS ──
-async function loadModels() {
-  loadMsg.textContent = 'CARGANDO MODELO: TINY FACE…';
-  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-  loadMsg.textContent = 'CARGANDO MODELO: LANDMARKS…';
-  await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-  loadMsg.textContent = 'CARGANDO MODELO: DESCRIPTOR…';
-  await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-  loadingEl.style.display = 'none';
-  setStatus('', 'Modelos listos', '');
-  startBtn.disabled = false;
-}
-
-// ── START CAMERA ──
-startBtn.addEventListener('click', async () => {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
-    video.srcObject = stream;
-    await video.play();
-    detecting = true;
-    setStatus('active', 'CÁMARA ACTIVA', '');
-    scanLine.style.display = 'block';
-    startBtn.disabled = true;
-    autoBtn.disabled  = false;
-    autoBtn.style.borderColor = 'var(--green)';
-    autoBtn.style.color       = 'var(--green)';
-    autoBtn.style.boxShadow   = '0 0 10px rgba(57,255,20,.3)';
-    liveDetect();
-  } catch (e) {
-    setStatus('error', 'ERROR: ' + e.message);
-    showAlert('No se pudo acceder a la cámara: ' + e.message);
-  }
-});
-
-// ── CAPTURE EMBEDDING ──
-scanBtn.addEventListener('click', async () => {
-  scanBtn.disabled = true;
-  setStatus('scanning', 'CAPTURANDO EMBEDDING…', '');
-
-  const det = await faceapi
-    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-    .withFaceLandmarks()
-    .withFaceDescriptor();
-
-  if (!det) {
-    showAlert('No se detectó rostro. Inténtalo de nuevo.');
-    scanBtn.disabled = false;
-    return;
-  }
-
-  descriptor = Array.from(det.descriptor);
-  fillGrid(descriptor);
-  copyBtn.disabled = false;
-  dlBtn.disabled   = false;
-  setStatus('scanning', 'EMBEDDING CAPTURADO ✓', `${descriptor.length} dims`);
-  scanBtn.disabled = false;
-});
-
-// ── COPY JSON ──
-copyBtn.addEventListener('click', () => {
-  if (!descriptor) return;
-  navigator.clipboard.writeText(JSON.stringify(descriptor))
-    .then(() => { copyBtn.textContent = '✓ COPIADO'; setTimeout(() => copyBtn.textContent = 'COPIAR JSON', 1800); })
-    .catch(() => showAlert('No se pudo copiar al portapapeles.'));
-});
-
-// ── DOWNLOAD JSON ──
-dlBtn.addEventListener('click', () => {
-  if (!descriptor) return;
-  const blob = new Blob([JSON.stringify({ timestamp: new Date().toISOString(), dimensions: 128, embedding: descriptor }, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `face_embedding_${Date.now()}.json`;
-  a.click();
-});
-
-// ── INIT ──
-buildGrid();
-loadModels().catch(e => {
-  loadingEl.style.display = 'none';
-  showAlert('Error cargando modelos: ' + e.message);
-});
-</script>
 </body>
 </html>

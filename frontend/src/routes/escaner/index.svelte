@@ -10,6 +10,7 @@
   import Controls from './components/Controls.svelte';
   import { extraerEmbeddingDelRostro } from '../../lib/api/rostros.js';
   import { registrarEventoAsistencia, obtenerDispositivoID, obtenerIPPublica } from '../../lib/api/eventos.js';
+  import { API_BASE_URL } from '../../lib/config/api.js';
 
   // ────────────────────────────────────────────────────────
   // IDENTIFICACIÓN Y REGISTRO (cuando se detecta rostro)
@@ -39,7 +40,7 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
       
-      const response = await fetch('http://127.0.0.1:8787/api/asistencia/identificar', {
+      const response = await fetch(`${API_BASE_URL}/api/asistencia/identificar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ embedding: embeddingCapturado }),

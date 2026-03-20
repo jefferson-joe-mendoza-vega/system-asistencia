@@ -44,6 +44,16 @@ export class AsistenciaController {
     return ok(await this.svc.identificarEmpleado(body), 200)
   }
 
+  /**
+   * POST /api/asistencia/registrar-embedding
+   * Body: { empleado_id, nombre, embedding: [128 valores] }
+   * Registra o actualiza el embedding facial de un empleado
+   */
+  async registrarEmbedding(request) {
+    const body = await request.json()
+    return ok(await this.svc.registrarEmbedding(body), 201)
+  }
+
   /* GET /api/asistencia/resumen */
   async listarResumen(request) {
     const url = new URL(request.url)

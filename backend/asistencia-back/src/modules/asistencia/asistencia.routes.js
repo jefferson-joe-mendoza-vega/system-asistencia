@@ -12,6 +12,7 @@ r.post('/eventos',   req => ctrl(req).registrarEvento(req))
 
 // Identificación facial (NEW)
 r.post('/identificar', req => ctrl(req).identificarEmpleado(req))
+r.post('/registrar-embedding', req => ctrl(req).registrarEmbedding(req))
 
 // Resumen diario (tabla resumen_asistencia)
 r.get('/resumen',    req => ctrl(req).listarResumen(req))
