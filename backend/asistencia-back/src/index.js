@@ -9,6 +9,8 @@ const ALLOWED_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:5174',
   'https://asistencia.pages.dev',
+  'https://asistencia-aqualive.web.app',
+  'https://asistencia-aqualive.on-line-web.com',
 ]
 
 function corsHeaders(origin) {

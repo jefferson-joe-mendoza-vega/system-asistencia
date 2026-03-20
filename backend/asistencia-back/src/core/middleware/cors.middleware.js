@@ -1,7 +1,8 @@
 // core/middleware/cors.middleware.js
 const ALLOWED_ORIGINS = [
   'http://localhost:5173',   // Vite dev
-  'https://asistencia.pages.dev' // Producción (ajusta a tu dominio)
+  'https://asistencia-aqualive.web.app', // Firebase Hosting producción
+  'https://asistencia-aqualive.on-line-web.com' // Dominio personalizado
 ]
 
 export function withCors(request) {
