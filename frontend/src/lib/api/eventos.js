@@ -1,6 +1,49 @@
 import { API_BASE_URL } from '../config/api.js';
 
 /**
+ * Obtiene la hora actual en timezone de Perú (UTC-5)
+ * @returns {object} { hora, fecha, iso }
+ */
+export function obtenerHoraPerú() {
+  const now = new Date();
+  
+  // Obtener hora legible en Perú
+  const hora = now.toLocaleTimeString('es-PE', {
+    timeZone: 'America/Lima',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  
+  // Obtener fecha legible en Perú
+  const fecha = now.toLocaleDateString('es-PE', {
+    timeZone: 'America/Lima'
+  });
+  
+  // Para ISO string, usar UTC offset de Perú
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+  
+  const parts = formatter.formatToParts(now);
+  const partsMap = {};
+  parts.forEach(part => {
+    partsMap[part.type] = part.value;
+  });
+  
+  // Construir ISO string manualmente
+  const iso = `${partsMap.year}-${partsMap.month}-${partsMap.day}T${partsMap.hour}:${partsMap.minute}:${partsMap.second}`;
+  
+  return { hora, fecha, iso };
+}
+
+/**
  * Obtiene la IP pública del usuario
  * @returns {Promise<string>} IP pública
  */
@@ -13,6 +56,36 @@ export async function obtenerIPPublica() {
   } catch (error) {
     console.error('Error obteniendo IP pública:', error);
     return 'unknown';
+  }
+}
+
+/**
+ * Verifica si la IP está autorizada consultando ips_autorizadas
+ * @param {string} ip - IP a verificar
+ * @returns {Promise<{autorizada: boolean, nombre?: string}>}
+ */
+export async function verificarIPAutorizada(ip) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/ips-autorizadas`);
+    if (!response.ok) {
+      console.error('Error consultando IPs autorizadas');
+      return { autorizada: false, nombre: null };
+    }
+
+    const result = await response.json();
+    const ipsAutorizadas = result.data || [];
+
+    // Buscar si la IP está en la lista
+    const ipEncontrada = ipsAutorizadas.find(reg => reg.ip === ip && reg.activo);
+    
+    if (ipEncontrada) {
+      return { autorizada: true, nombre: ipEncontrada.nombre };
+    }
+
+    return { autorizada: false, nombre: null };
+  } catch (error) {
+    console.error('Error verificando IP:', error);
+    return { autorizada: false, nombre: null };
   }
 }
 

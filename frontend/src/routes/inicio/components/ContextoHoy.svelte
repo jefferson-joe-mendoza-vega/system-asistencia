@@ -1,4 +1,6 @@
 <script>
+  import { obtenerHoraPerú, verificarIPAutorizada, obtenerDispositivoID, obtenerIPPublica } from '../../../lib/api/eventos.js';
+  
   const sleep = ms => new Promise(r => setTimeout(r, ms))
 
   let { visible = $bindable(false) } = $props()
@@ -6,8 +8,38 @@
   let containerEl = $state(null)
   let currentCardIndex = 0
 
+  // Estado de verificaciones
+  let horaPerú = $state('--:--')
+  let ubicacionVerificada = $state(false)
+  let ubicacionMensaje = $state('Verificando...')
+  let deviceId = $state('...')
+
+  // Inicializar datos
+  async function inicializarDatos() {
+    // Hora Perú
+    const { hora } = obtenerHoraPerú();
+    horaPerú = hora;
+
+    // Device ID
+    deviceId = obtenerDispositivoID().substring(0, 8).toUpperCase();
+
+    // Verificar IP
+    const ipPublica = await obtenerIPPublica();
+    const { autorizada, nombre } = await verificarIPAutorizada(ipPublica);
+    ubicacionVerificada = autorizada;
+    ubicacionMensaje = autorizada ? `${nombre || 'Autorizado'}` : '❌ No autorizado';
+
+    // Guardar en sessionStorage para usar después
+    sessionStorage.setItem('ip_verificada', autorizada ? 'true' : 'false');
+    sessionStorage.setItem('ip_publica', ipPublica);
+    sessionStorage.setItem('dispositivo_id', obtenerDispositivoID());
+  }
+
   /** Anima tarjetas hasta la de escaneo facial, luego abre el escáner */
   export async function animar(tipo = 'entrada') {
+    // Inicializar datos de verificación
+    await inicializarDatos();
+
     if (!containerEl) {
       console.error('containerEl no está disponible')
       return
@@ -183,7 +215,7 @@
       </div>
       <div>
         <p class="text-xs text-slate-400">Inicio de turno</p>
-        <p class="font-semibold text-sm">09:00 AM</p>
+        <p class="font-semibold text-sm">{horaPerú}</p>
       </div>
     </div>
 
@@ -200,7 +232,7 @@
       </div>
       <div>
         <p class="text-xs text-slate-400">Ubicación</p>
-        <p class="font-semibold text-sm text-green-600">En perímetro</p>
+        <p class="font-semibold text-sm" class:text-red-600={!ubicacionVerificada} class:text-green-600={ubicacionVerificada}>{ubicacionMensaje}</p>
       </div>
     </div>
 
@@ -234,7 +266,7 @@
       </div>
       <div>
         <p class="text-xs text-slate-400">Dispositivo</p>
-        <p class="font-semibold text-sm">ID: 8829</p>
+        <p class="font-semibold text-sm">{deviceId}</p>
       </div>
     </div>
 

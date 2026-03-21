@@ -19,6 +19,110 @@
   let yaRegistrado = false;
   let embeddingCapturado = null; // Almacenar embedding durante el scan
   let scanInProgress = false; // Flag para saber si estamos dentro del scan
+  let usuarioIdentificado = null; // Para mostrar resultado de identificación
+  let cargandoImagen = false; // Flag para estado de carga
+
+  // 🖼️ FUNCIÓN PARA PROCESAR IMAGEN SUBIDA
+  async function procesarImagenSubida(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!window.faceapi) {
+      console.error('❌ face-api no está disponible');
+      return;
+    }
+
+    cargandoImagen = true;
+    usuarioIdentificado = null;
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = async () => {
+          try {
+            console.log('📸 Procesando imagen subida...');
+            
+            // Detectar rostro y obtener embedding
+            const detection = await window.faceapi
+              .detectSingleFace(img, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+              .withFaceLandmarks()
+              .withFaceDescriptor();
+
+            if (!detection || !detection.descriptor) {
+              console.error('❌ No se detectó rostro en la imagen');
+              usuarioIdentificado = { error: 'No se detectó rostro. Intenta con otra imagen.' };
+              cargandoImagen = false;
+              return;
+            }
+
+            const embedding = Array.from(detection.descriptor);
+            if (embedding.length !== 128) {
+              console.error(`❌ Embedding inválido: ${embedding.length} dimensiones`);
+              cargandoImagen = false;
+              return;
+            }
+
+            console.log('📸 ✅ Embedding extraído - 128 dimensiones');
+            
+            // Enviar al backend para identificar
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+            
+            const response = await fetch(`${API_BASE_URL}/api/asistencia/identificar`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ embedding }),
+              signal: controller.signal
+            }).catch(err => {
+              clearTimeout(timeoutId);
+              throw err;
+            });
+            
+            clearTimeout(timeoutId);
+
+            if (!response.ok) {
+              const error = await response.json().catch(() => ({}));
+              usuarioIdentificado = { error: error.message || 'Error identificando' };
+              cargandoImagen = false;
+              return;
+            }
+
+            const result = await response.json();
+            
+            if (!result.data?.empleado_id) {
+              usuarioIdentificado = { error: result.data?.razon || 'No identificado' };
+            } else {
+              const { nombre, confianza } = result.data;
+              usuarioIdentificado = {
+                nombre,
+                confianza: (confianza * 100).toFixed(1)
+              };
+              console.log(`✅ RESULTADO: ${nombre} (${usuarioIdentificado.confianza}%)`);
+            }
+            
+          } catch (error) {
+            console.error('❌ Error identificando:', error);
+            usuarioIdentificado = { error: 'Error en la identificación' };
+          } finally {
+            cargandoImagen = false;
+          }
+        };
+        img.onerror = () => {
+          console.error('❌ Error cargando imagen');
+          usuarioIdentificado = { error: 'Error cargando imagen' };
+          cargandoImagen = false;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      console.error('❌ Error procesando archivo:', error);
+      usuarioIdentificado = { error: 'Error procesando archivo' };
+      cargandoImagen = false;
+    }
+  }
 
   async function registrarYVolverAInicio() {
     if (yaRegistrado) return;
@@ -72,7 +176,26 @@
       
       const { empleado_id, nombre, confianza } = result.data;
       
-      // 3️⃣ Guardar datos en sessionStorage
+      // 3️⃣ Registrar evento en eventos_asistencia
+      try {
+        const ipPublica = sessionStorage.getItem('ip_publica');
+        const dispositivo_id = sessionStorage.getItem('dispositivo_id');
+        
+        await registrarEventoAsistencia({
+          empleado_id,
+          tipo_evento: tipoEventoRegistrar,
+          confianza,
+          ip_publica: ipPublica,
+          dispositivo_id
+        });
+        
+        console.log(`✅ Evento registrado: ${nombre} (${tipoEventoRegistrar})`);
+      } catch (regError) {
+        console.error('⚠️ Error registrando evento:', regError);
+        // No retornar, continuar de todas formas
+      }
+      
+      // 4️⃣ Guardar datos en sessionStorage para mostrar en inicio
       sessionStorage.setItem('empleado_identificado', empleado_id);
       sessionStorage.setItem('empleado_nombre', nombre);
       sessionStorage.setItem('confianza_identificacion', confianza);
@@ -80,7 +203,7 @@
       
       console.log(`✅ Empleado identificado: ${nombre} (confianza: ${(confianza * 100).toFixed(1)}%)`);
 
-      // 4️⃣ Navegar de forma segura
+      // 5️⃣ Navegar de forma segura
       await new Promise(resolve => setTimeout(resolve, 500));
       
       embeddingCapturado = null;
@@ -671,4 +794,118 @@
     
     <Controls />
   </div>
+
+  <!-- 🖼️ PANEL TEMPORAL PARA PRUEBAS: Subir Imagen -->
+  <div class="upload-test-panel">
+    <div class="upload-section">
+      <label for="image-upload" class="upload-btn">
+        📸 Subir Imagen (Prueba)
+      </label>
+      <input 
+        id="image-upload"
+        type="file" 
+        accept="image/*" 
+        on:change={procesarImagenSubida}
+        disabled={cargandoImagen}
+        style="display:none"
+      />
+      
+      {#if cargandoImagen}
+        <div class="status loading">⏳ Procesando...</div>
+      {/if}
+      
+      {#if usuarioIdentificado}
+        {#if usuarioIdentificado.error}
+          <div class="status error">❌ {usuarioIdentificado.error}</div>
+        {:else}
+          <div class="status success">
+            ✅ <strong>{usuarioIdentificado.nombre}</strong><br/>
+            Similitud: {usuarioIdentificado.confianza}%
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </div>
 </div>
+
+<style>
+  :global(.upload-test-panel) {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.85);
+    border: 2px solid #00e5ff;
+    border-radius: 12px;
+    padding: 15px;
+    max-width: 300px;
+    backdrop-filter: blur(10px);
+  }
+
+  :global(.upload-section) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.upload-btn) {
+    background: linear-gradient(135deg, #00e5ff, #00b8d4);
+    color: #000;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 14px;
+    transition: all 0.3s ease;
+    text-align: center;
+  }
+
+  :global(.upload-btn:hover) {
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgba(0, 229, 255, 0.6);
+  }
+
+  :global(.upload-btn:disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  :global(.status) {
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: 'Share Tech Mono', monospace;
+    text-align: center;
+    animation: fadeIn 0.3s ease;
+  }
+
+  :global(.status.loading) {
+    background: rgba(255, 193, 7, 0.2);
+    color: #ffc107;
+    border: 1px solid #ffc107;
+  }
+
+  :global(.status.error) {
+    background: rgba(255, 68, 68, 0.2);
+    color: #ff4444;
+    border: 1px solid #ff4444;
+  }
+
+  :global(.status.success) {
+    background: rgba(0, 230, 118, 0.2);
+    color: #00e676;
+    border: 1px solid #00e676;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+</style>
