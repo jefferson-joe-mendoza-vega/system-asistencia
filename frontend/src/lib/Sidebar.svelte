@@ -1,5 +1,15 @@
 <script>
+    import { onMount } from 'svelte';
+    
     let { active = "/" } = $props();
+    let empleadoNombre = 'Usuario';
+    
+    onMount(() => {
+        const nombre = localStorage.getItem('empleado_nombre');
+        if (nombre) {
+            empleadoNombre = nombre;
+        }
+    });
 </script>
 
 <aside id="sidebar" class="bg-white dark:bg-slate-900 z-50">
@@ -7,7 +17,7 @@
         <img class="size-9 rounded-full border-2 border-primary/20 object-cover" src="https://api.dicebear.com/7.x/avataaars/svg?seed=jefferson" alt="Foto de perfil"> 
         <div>
             <p class="text-[11px] text-slate-400">Buenos días,</p> 
-            <p class="text-sm font-bold">Alex Johnson</p>
+            <p class="text-sm font-bold">{empleadoNombre}</p>
         </div>
     </div> 
     

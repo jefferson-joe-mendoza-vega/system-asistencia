@@ -21,6 +21,11 @@
   let scanInProgress = false; // Flag para saber si estamos dentro del scan
   let usuarioIdentificado = null; // Para mostrar resultado de identificación
   let cargandoImagen = false; // Flag para estado de carga
+  
+  // 🎉 OVERLAY DE BIENVENIDA
+  let mostrarBienvenida = false;
+  let nombreBienvenida = '';
+  let idBienvenida = '';
 
   // 🖼️ FUNCIÓN PARA PROCESAR IMAGEN SUBIDA
   async function procesarImagenSubida(event) {
@@ -176,7 +181,19 @@
       
       const { empleado_id, nombre, confianza } = result.data;
       
-      // 3️⃣ Registrar evento en eventos_asistencia
+      // 3️⃣ Guardar en LocalStorage (actualizar cada vez)
+      localStorage.setItem('empleado_nombre', nombre);
+      localStorage.setItem('empleado_id', empleado_id);
+      localStorage.setItem('ultimo_escaneo', new Date().toISOString());
+      
+      console.log(`✅ Usuario guardado en localStorage: ${nombre}`);
+      
+      // 4️⃣ Mostrar overlay de bienvenida
+      nombreBienvenida = nombre;
+      idBienvenida = empleado_id;
+      mostrarBienvenida = true;
+      
+      // 5️⃣ Registrar evento en eventos_asistencia
       try {
         const ipPublica = sessionStorage.getItem('ip_publica');
         const dispositivo_id = sessionStorage.getItem('dispositivo_id');
@@ -195,7 +212,7 @@
         // No retornar, continuar de todas formas
       }
       
-      // 4️⃣ Guardar datos en sessionStorage para mostrar en inicio
+      // 6️⃣ Guardar datos en sessionStorage para mostrar en inicio
       sessionStorage.setItem('empleado_identificado', empleado_id);
       sessionStorage.setItem('empleado_nombre', nombre);
       sessionStorage.setItem('confianza_identificacion', confianza);
@@ -203,8 +220,14 @@
       
       console.log(`✅ Empleado identificado: ${nombre} (confianza: ${(confianza * 100).toFixed(1)}%)`);
 
-      // 5️⃣ Navegar de forma segura
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // 7️⃣ Esperar a que vea el mensaje de bienvenida (2 segundos)
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Ocultar overlay de bienvenida
+      mostrarBienvenida = false;
+      
+      // 8️⃣ Navegar de forma segura
+      await new Promise(resolve => setTimeout(resolve, 300));
       
       embeddingCapturado = null;
       yaRegistrado = false;
@@ -795,6 +818,18 @@
     <Controls />
   </div>
 
+  <!-- 🎉 OVERLAY DE BIENVENIDA -->
+  {#if mostrarBienvenida}
+    <div class="welcome-overlay">
+      <div class="welcome-container">
+        <div class="welcome-emoji">👋</div>
+        <h2 class="welcome-title">¡Bienvenido!</h2>
+        <p class="welcome-name">{nombreBienvenida}</p>
+        <p class="welcome-id">ID: {idBienvenida}</p>
+      </div>
+    </div>
+  {/if}
+
   <!-- 🖼️ PANEL TEMPORAL PARA PRUEBAS: Subir Imagen -->
   <div class="upload-test-panel">
     <div class="upload-section">
@@ -908,4 +943,79 @@
       transform: scale(1);
     }
   }
+
+  /* 🎉 ESTILOS OVERLAY BIENVENIDA */
+  :global(.welcome-overlay) {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    backdrop-filter: blur(4px);
+    animation: fadeIn 0.3s ease;
+  }
+
+  :global(.welcome-container) {
+    background: linear-gradient(135deg, #00e5ff 0%, #00b8d4 100%);
+    padding: 60px 40px;
+    border-radius: 24px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 229, 255, 0.3);
+    max-width: 400px;
+    animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  :global(.welcome-emoji) {
+    font-size: 72px;
+    margin-bottom: 20px;
+    animation: bounce 0.6s ease;
+  }
+
+  :global(.welcome-title) {
+    font-size: 36px;
+    font-weight: bold;
+    color: #000;
+    margin: 0 0 10px 0;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  :global(.welcome-name) {
+    font-size: 28px;
+    color: #000;
+    margin: 10px 0;
+    font-weight: 600;
+  }
+
+  :global(.welcome-id) {
+    font-size: 14px;
+    color: rgba(0, 0, 0, 0.7);
+    margin: 10px 0 0 0;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px) scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes bounce {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.2);
+    }
+  }
+
 </style>
