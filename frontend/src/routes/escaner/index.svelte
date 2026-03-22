@@ -443,6 +443,159 @@
       }
     };
 
+    // 🎯 LOOP SEPARADO PARA EMOCIONES (cada 300ms) para evitar conflictos WebGL
+    let emotionInterval = null;
+    let lastLockChangeTime = 0;
+    const LOCK_COOLDOWN = 500; // ms - evita oscilaciones rápidas
+    
+    const startEmotionDetection = () => {
+      if(!emotionInterval) {
+        console.log('▶️ Iniciando detección de emociones...');
+        emotionInterval = setInterval(() => {
+          checkEmotion();
+        }, 300); // Detectar emociones cada 300ms
+      }
+    };
+    
+    const stopEmotionDetection = () => {
+      if(emotionInterval) {
+        console.log('⏸️ Deteniendo detección de emociones');
+        clearInterval(emotionInterval);
+        emotionInterval = null;
+      }
+    };
+    
+    // ✅ Función con debounce para cambiar estado de lock
+    const setLockedState = (newState) => {
+      const now = Date.now();
+      if (now - lastLockChangeTime > LOCK_COOLDOWN) {
+        lastLockChangeTime = now;
+        return true; // Permitir cambio
+      }
+      return false; // Denegar cambio (cooldown activo)
+    };
+
+    // ✅ Mover byId aquí para que sea accesible desde setEmocion/checkEmotion
+    const byId = id => document.getElementById(id);
+
+    // 🎯 DEFINICIONES DE FUNCIONES DE EMOCIÓN (acceden a byId dinámicamente)
+    const EMO_DB = {
+      happy: { emoji: '😄', label: 'FELIZ', color: '#ffde59' }, 
+      sad: { emoji: '😢', label: 'TRISTE', color: '#5b9bd5' },
+      angry: { emoji: '😠', label: 'ENOJADO', color: '#ff4444' }, 
+      fearful: { emoji: '😨', label: 'ASUSTADO', color: '#b06fff' },
+      disgusted: { emoji: '🤢', label: 'ASCO', color: '#55dd88' }, 
+      surprised: { emoji: '😲', label: 'SORPRESA', color: '#ff9a3c' },
+      neutral: { emoji: '😐', label: 'NEUTRAL', color: '#aaaaaa' }
+    };
+    let lastEmoKey = '';
+
+    function setEmocion(key, conf) {
+      console.log(`🎯 setEmocion llamado con: ${key}, ${conf}`);
+      
+      const info = EMO_DB[key] || { emoji: '❓', label: key.toUpperCase(), color: '#fff' };
+      const emojiEl = byId('emo-emoji'), nameEl = byId('d6'), confEl = byId('emo-conf');
+      
+      console.log('🔍 Elementos encontrados:', { 
+        emoji: !!emojiEl, 
+        nombre: !!nameEl, 
+        conf: !!confEl 
+      });
+      
+      if(!emojiEl || !nameEl || !confEl) {
+        console.warn('⚠️ Elementos de emoción no encontrados en DOM:', { 
+          emojiId: 'emo-emoji', 
+          nombreId: 'd6', 
+          confId: 'emo-conf' 
+        });
+        return;
+      }
+      
+      if(key !== lastEmoKey) {
+        lastEmoKey = key; 
+        console.log('📝 Actualizando DOM con:', { emoji: info.emoji, label: info.label, color: info.color });
+        
+        emojiEl.textContent = info.emoji; 
+        nameEl.textContent = info.label; 
+        nameEl.style.color = info.color;
+        
+        emojiEl.classList.remove('pop'); 
+        void emojiEl.offsetWidth; 
+        emojiEl.classList.add('pop');
+      }
+      
+      confEl.textContent = `CONFIANZA: ${Math.round(conf * 100)}%`;
+      console.log('✅ Elemento de confianza actualizado');
+    }
+
+    function clearEmocion() {
+      const ee=byId('emo-emoji'), d=byId('d6'), ec=byId('emo-conf');
+      if(ee) ee.textContent = '—';
+      if(d) { d.textContent = '--'; d.style.color = ''; }
+      if(ec) ec.textContent = '—';
+      lastEmoKey = '';
+    }
+
+    function checkEmotion() {
+      // 🎯 Chequear directamente si window.faceapi está disponible
+      if(!window.faceapi) {
+        console.debug('⚠️ window.faceapi no disponible');
+        return;
+      }
+      
+      // Obtener video dinámicamente
+      const vid = byId('v');
+      if(!vid || vid.videoHeight === 0 || vid.readyState < 2) {
+        console.debug('⚠️ Video no listo:', { vid: !!vid, height: vid?.videoHeight, ready: vid?.readyState });
+        return;
+      }
+
+      console.debug('🔄 checkEmotion ejecutándose...');
+
+      try{
+        // Detectar caras y sus expresiones
+        window.faceapi
+          .detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 }))
+          .withFaceExpressions()
+          .then(faces => {
+            console.debug('📍 Resultado de detección:', { faces: faces?.length || 0 });
+            
+            if(faces && faces.length > 0 && faces[0].expressions) {
+              // Obtener la emoción con mayor confianza
+              const expressions = faces[0].expressions;
+              
+              console.log('📊 Expresiones detectadas:', Object.entries(expressions).map(([k,v]) => `${k}:${(v*100).toFixed(0)}%`).join(', '));
+              
+              const entries = Object.entries(expressions);
+              
+              if(entries.length > 0) {
+                // Encontrar la emoción con mayor score
+                const [emotion, confidence] = entries.reduce((max, current) => 
+                  current[1] > max[1] ? current : max
+                );
+                
+                console.log(`⭐ Emoción ganadora: ${emotion} (${(confidence*100).toFixed(0)}%)`);
+                
+                if(confidence > 0.1) {
+                  console.log(`😊 Mostrando emoción: ${emotion} (${(confidence*100).toFixed(0)}%)`);
+                  setEmocion(emotion, confidence);
+                } else {
+                  clearEmocion();
+                }
+              }
+            }
+            else {
+              clearEmocion();
+            }
+          })
+          .catch(e => {
+            console.debug('❌ Error en detectAllFaces:', e.message);
+          });
+      } catch(e) {
+        console.debug('⚠️ Error en checkEmotion try-catch:', e.message);
+      }
+    }
+
     // Leer tipo de evento (entrada/salida) del URL si viene desde inicio
     const params = new URLSearchParams(window.location.search);
     const tipoEnURL = params.get('tipo');
@@ -452,8 +605,6 @@
     }
 
     const initializeApp = () => {
-      const byId = id => document.getElementById(id);
-
       const c = byId('bg');
       if (!c) return;
       const x = c.getContext('2d');
@@ -564,26 +715,22 @@
       const fm = new window.FaceMesh({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
       fm.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: .55, minTrackingConfidence: .55 });
 
-      const EMO_DB = {
-        happy: { emoji: '😄', label: 'FELIZ', color: '#ffde59' }, sad: { emoji: '😢', label: 'TRISTE', color: '#5b9bd5' },
-        angry: { emoji: '😠', label: 'ENOJADO', color: '#ff4444' }, fearful: { emoji: '😨', label: 'ASUSTADO', color: '#b06fff' },
-        disgusted: { emoji: '🤢', label: 'ASCO', color: '#55dd88' }, surprised: { emoji: '😲', label: 'SORPRESA', color: '#ff9a3c' },
-        neutral: { emoji: '😐', label: 'NEUTRAL', color: '#aaaaaa' }
-      };
-      
       // ⚠️ CORRECCIÓN: Cargar modelos SOLO UNA VEZ a nivel global - Con mejor manejo de estado
       if (!window._faceApiModelsLoaded && window.faceapi) {
         window._faceApiModelsLoaded = true; // Marcar inmediatamente para evitar duplicados
         window._faceApiReady = false;
-        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+        // 🎯 URL correcta para modelos de face-api.js (versión 0.22.2)
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights';
         
-        // SOLO cargar modelos necesarios para embedding Y EMOCIONES
+        console.log('⏳ Iniciando carga de modelos face-api desde:', MODEL_URL);
+        
+        // Cargar modelos necesarios para embedding Y EMOCIONES
         try {
           Promise.all([
-            window.faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+            window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
             window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
             window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
-            window.faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+            window.faceapi.nets.faceExpressionNet ? window.faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL) : Promise.resolve()
           ])
             .then(() => { 
               window._faceApiReady = true; 
@@ -594,57 +741,17 @@
               // Resetear flags para permitir reintento
               setTimeout(() => {
                 window._faceApiModelsLoaded = false;
+                window._faceApiReady = false;
               }, 3000);
             });
         } catch (e) {
           console.error('❌ Error en Promise.all:', e.message);
           window._faceApiModelsLoaded = false;
+          window._faceApiReady = false;
         }
       } else if (window._faceApiModelsLoaded && !window._faceApiReady) {
         // Si ya fueron cargados pero no están listos, esperar
         setTimeout(() => { window._faceApiReady = true; }, 500);
-      }
-      
-      let faceApiLoaded = window._faceApiReady || false; // Variable local que refleja el estado global
-      let lastEmoKey = '';
-
-      function setEmocion(key, conf) {
-        const info = EMO_DB[key] || { emoji: '❓', label: '--', color: '#fff' };
-        const emojiEl = byId('emo-emoji'), nameEl = byId('d6'), confEl = byId('emo-conf');
-        if(!emojiEl || !nameEl || !confEl) return;
-        if(key !== lastEmoKey) {
-          lastEmoKey = key; emojiEl.textContent = info.emoji; nameEl.textContent = info.label; nameEl.style.color = info.color;
-          emojiEl.classList.remove('pop'); void emojiEl.offsetWidth; emojiEl.classList.add('pop');
-        }
-        confEl.textContent = `CONFIANZA: ${Math.round(conf * 100)}%`;
-      }
-      
-      function clearEmocion() {
-        const ee=byId('emo-emoji'), d=byId('d6'), ec=byId('emo-conf');
-        if(ee) ee.textContent = '—';
-        if(d) { d.textContent = '--'; d.style.color = ''; }
-        if(ec) ec.textContent = '—';
-        lastEmoKey = '';
-      }
-      
-      function checkEmotion() {
-        if(!faceApiLoaded || !vid || vid.readyState < 2) return;
-        try{
-          window.faceapi.detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: .4 }))
-            .withFaceExpressions()
-            .then(faces => {
-              if(faces.length) {
-                const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]);
-                setEmocion(s[0][0], s[0][1]);
-              }
-              else clearEmocion();
-            })
-            .catch(e => {
-              console.debug('Emoción no detectada:', e.message);
-            });
-        } catch(e) {
-          console.debug('Error detectando emoción:', e.message);
-        }
       }
 
       function drawMesh(lm, scanY, progress) {
@@ -681,6 +788,7 @@
             locked = true; cb.classList.add('locked'); setS('locked', 'ROSTRO_DETECTADO');
             fl.classList.remove('pop'); void fl.offsetWidth; fl.classList.add('pop');
             buildActive = true; buildProgress = 0; buildScanY = 0; buildStartTime = performance.now();
+            startEmotionDetection(); // 🎯 Iniciar detección de emociones cuando comienza el escaneo
             initAudio(); playBuildSound();
           }
 
@@ -735,7 +843,7 @@
           const bi = byId('blink-icon');
           if(!ojoCerrado && bi) bi.textContent = '👁️';
 
-          checkEmotion();
+          // 🎯 checkEmotion ya se ejecuta en un loop separado - no llamar aquí
           const d1=byId('d1'), d2=byId('d2'), d3=byId('d3');
           if(d1) d1.textContent = String(lm.length).padStart(4, '0');
           if(d2) d2.textContent = (cx >= .5 ? '+' : '') + (((cx - .5) * 90).toFixed(1)) + '°';
@@ -744,8 +852,10 @@
 
           drawMesh(lm, buildScanY, buildProgress);
         } else {
-          if(locked) {
+          // Solo cambiar locked a false si pasó el cooldown
+          if(locked && setLockedState(false)) {
             locked = false; webVisible = false; buildActive = false; buildProgress = 0; scanInProgress = false;
+            stopEmotionDetection(); // 🎯 Detener emociones cuando se pierde el rostro o termina el escaneo
             cb.classList.remove('locked'); setS('scanning', 'BUSCANDO_SEÑAL');
           }
           pushG(0, Math.max(0, gD[0][GL-1] - 4));
