@@ -11,6 +11,7 @@
   import { extraerEmbeddingDelRostro } from '../../lib/api/rostros.js';
   import { registrarEventoAsistencia, obtenerDispositivoID, obtenerIPPublica } from '../../lib/api/eventos.js';
   import { API_BASE_URL } from '../../lib/config/api.js';
+  import { completarPaso, SEQUENCE_STEPS } from '../../lib/verificacionSequence.js';
 
   // ────────────────────────────────────────────────────────
   // IDENTIFICACIÓN Y REGISTRO (cuando se detecta rostro)
@@ -221,10 +222,28 @@
         console.log(`✅ Evento registrado: ${nombre} (${tipoEventoRegistrar})`);
       } catch (regError) {
         console.error('⚠️ Error registrando evento:', regError);
-        // Mostrar error de validación al usuario
-        const mensajeError = regError?.message || 'Error al registrar el evento';
-        mostrarMensajeError(mensajeError);
-        // Retornar sin continuar
+        
+        // Mostrar error en overlay con nombre del empleado
+        const errMsg = regError?.message || 'Error al registrar el evento';
+        
+        // Actualizar overlay para mostrar nombre + error
+        nombreBienvenida = nombre;
+        mostrarBienvenida = true;
+        
+        // Mostrar también el mensaje de error flotante
+        mensajeError = errMsg;
+        mostrarError = true;
+        
+        // Esperar y redirigir a inicio
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        mostrarBienvenida = false;
+        mostrarError = false;
+        
+        embeddingCapturado = null;
+        yaRegistrado = false;
+        
+        window.history.pushState(null, '', '/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
         return;
       }
       
@@ -242,7 +261,20 @@
       // Ocultar overlay de bienvenida
       mostrarBienvenida = false;
       
-      // 8️⃣ Navegar de forma segura
+      // 8️⃣ Completar paso de ESCANEO en la secuencia
+      completarPaso(SEQUENCE_STEPS.ESCANEO, {
+        empleado_id,
+        nombre,
+        confianza
+      });
+
+      // 9️⃣ Completar paso de DISPOSITIVO en la secuencia
+      completarPaso(SEQUENCE_STEPS.DISPOSITIVO, {
+        dispositivo_id: obtenerDispositivoID(),
+        tipo: tipoEventoRegistrar
+      });
+      
+      // Navegar de forma segura
       await new Promise(resolve => setTimeout(resolve, 300));
       
       embeddingCapturado = null;
@@ -545,12 +577,13 @@
         window._faceApiReady = false;
         const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
         
-        // SOLO cargar modelos necesarios para embedding (sin emociones)
+        // SOLO cargar modelos necesarios para embedding Y EMOCIONES
         try {
           Promise.all([
             window.faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
             window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-            window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+            window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+            window.faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
           ])
             .then(() => { 
               window._faceApiReady = true; 
@@ -595,45 +628,30 @@
       }
       
       function checkEmotion() {
-        // Emoción deshabilitada para reducir conflictos de modelos
-        // if(!faceApiLoaded || detectingEmo || !vid || vid.readyState < 2) return;
-        // detectingEmo = true;
-        // try{
-        //   const faces = await window.faceapi.detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: .4 })).withFaceExpressions();
-        //   if(faces.length) { const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]); setEmocion(s[0][0], s[0][1]); }
-        //   else clearEmocion();
-        // } catch(e) {}
-        // detectingEmo = false;
+        if(!faceApiLoaded || !vid || vid.readyState < 2) return;
+        try{
+          window.faceapi.detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: .4 }))
+            .withFaceExpressions()
+            .then(faces => {
+              if(faces.length) {
+                const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]);
+                setEmocion(s[0][0], s[0][1]);
+              }
+              else clearEmocion();
+            })
+            .catch(e => {
+              console.debug('Emoción no detectada:', e.message);
+            });
+        } catch(e) {
+          console.debug('Error detectando emoción:', e.message);
+        }
       }
 
       function drawMesh(lm, scanY, progress) {
         const done = progress >= 1;
         ctx.lineWidth = 0.5; ctx.shadowBlur = 0;
         
-        window.FACEMESH_TESSELATION.forEach(([a, b]) => {
-          const p1 = lm[a], p2 = lm[b];
-          const y1 = p1.y * 600, y2 = p2.y * 600;
-          const midY = (y1 + y2) / 2;
-          if(!done && midY > scanY) return;
-          const distToFront = done ? 1 : Math.max(0, 1 - (scanY - midY) / 120);
-          const alpha = 0.18 + distToFront * 0.55;
-          ctx.strokeStyle = `rgba(0,229,255,${alpha})`;
-          ctx.beginPath();
-          ctx.moveTo(p1.x * 800, y1); 
-          ctx.lineTo(p2.x * 800, y2);
-          ctx.stroke();
-        });
-
-        if(!done && scanY > 0 && scanY < 600) {
-          const gradient = ctx.createLinearGradient(0, scanY - 3, 0, scanY + 3);
-          gradient.addColorStop(0, 'rgba(0,229,255,0)'); gradient.addColorStop(0.5, 'rgba(0,229,255,0.95)'); gradient.addColorStop(1, 'rgba(0,229,255,0)');
-          ctx.fillStyle = gradient; ctx.shadowColor = 'rgba(0,229,255,0.8)'; ctx.shadowBlur = 12; ctx.fillRect(0, scanY - 3, 800, 6); ctx.shadowBlur = 0;
-          for(let i=0; i<6; i++) {
-            ctx.beginPath(); ctx.arc(Math.random() * 800, scanY + (Math.random() - 0.5) * 4, Math.random() * 2 + 0.5, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(0,255,255,${Math.random() * 0.7 + 0.3})`; ctx.shadowColor = '#00ffff'; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
-          }
-        }
-
+        // ✅ SOLO DIBUJAR EL CONTORNO DEL ROSTRO (SIN TELARAÑA NI LÍNEAS HORIZONTALES)
         const ovalPoints = window.FACEMESH_FACE_OVAL.map(([a]) => lm[a]);
         const ovalDone = done || ovalPoints.every(p => p.y * 600 < scanY + 20);
         if(ovalDone || scanY > 50) {
@@ -647,17 +665,6 @@
         }
 
         ctx.shadowBlur = 0;
-        for(let i=0; i<lm.length; i+=6) {
-          const p = lm[i]; const py = p.y * 600;
-          if(!done && py > scanY) continue;
-          const distF = done ? 0 : Math.max(0, 1 - (scanY - py) / 80);
-          const a = 0.12 + distF * 0.5;
-          ctx.beginPath();
-          ctx.arc(p.x * 800, py, done ? 0.8 : 0.8 + distF * 1.2, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(0,229,255,${a})`;
-          if(distF > 0.5){ctx.shadowColor = 'rgba(0,229,255,0.6)'; ctx.shadowBlur = 3;}
-          ctx.fill(); ctx.shadowBlur = 0;
-        }
       }
 
       function setS(cls, txt) { if(stEl) { stEl.className = 'st ' + cls; stEl.textContent = txt; } }
@@ -683,35 +690,37 @@
             const eased = 1 - Math.pow(1 - buildProgress, 2.5);
             buildScanY = eased * 620;
             
-            // 🎯 CAPTURA SIMPLE: detectar during scan y guardar embedding
-            if(buildProgress > 0.3 && buildProgress < 0.9 && !embeddingCapturado && window.faceapi && vid) {
-              window.faceapi.detectAllFaces(vid)
-                .withFaceLandmarks()
-                .withFaceDescriptors()
-                .then(detections => {
-                  if (detections && detections.length > 0 && !embeddingCapturado) {
-                    const desc = detections[0].descriptor;
-                    if (desc && desc.length === 128) {
-                      embeddingCapturado = Array.from(desc);
-                      console.log('📸 ✅ Embedding capturado - 128 dimensiones');
-                    }
-                  }
-                })
-                .catch(() => {
-                  // silenciar - es normal fallar en algunos frames
-                });
-            }
+            // 🎯 CAPTURA MANUAL: NO capturar embedding automáticamente
+            // El usuario debe hacer click en el botón para capturar
+            // Comentado porque debe ser captura manual via window._captureAndRegister()
+            // if(buildProgress > 0.3 && buildProgress < 0.9 && !embeddingCapturado && window.faceapi && vid) {
+            //   window.faceapi.detectAllFaces(vid)
+            //     .withFaceLandmarks()
+            //     .withFaceDescriptors()
+            //     .then(detections => {
+            //       if (detections && detections.length > 0 && !embeddingCapturado) {
+            //         const desc = detections[0].descriptor;
+            //         if (desc && desc.length === 128) {
+            //           embeddingCapturado = Array.from(desc);
+            //           console.log('📸 ✅ Embedding capturado - 128 dimensiones');
+            //         }
+            //       }
+            //     })
+            //     .catch(() => {});
+            // }
             
             if(buildProgress >= 1) { 
               buildActive = false; 
               webVisible = true;
               scanInProgress = false; // 🎯 FIN DEL SCAN
               
-              // 🎯 REGISTRAR EVENTO cuando se completa el scan
-              if (!yaRegistrado) {
-                console.log('🎯 Scan completado - Registrando evento...');
-                registrarYVolverAInicio();
-              }
+              // 🎯 REGISTRO MANUAL: NO registrar automáticamente cuando termina el scan
+              // El usuario debe hacer click en el botón para confirmar
+              // Comentado porque debe ser captura/registro manual via window._captureAndRegister()
+              // if (!yaRegistrado) {
+              //   console.log('🎯 Scan completado - Registrando evento...');
+              //   registrarYVolverAInicio();
+              // }
             }
           }
 
@@ -841,7 +850,6 @@
         <div class="welcome-emoji">👋</div>
         <h2 class="welcome-title">¡Bienvenido!</h2>
         <p class="welcome-name">{nombreBienvenida}</p>
-        <p class="welcome-id">ID: {idBienvenida}</p>
       </div>
     </div>
   {/if}
@@ -853,110 +861,9 @@
       <span class="error-text">{mensajeError}</span>
     </div>
   {/if}
-
-  <!-- 🖼️ PANEL TEMPORAL PARA PRUEBAS: Subir Imagen -->
-  <div class="upload-test-panel">
-    <div class="upload-section">
-      <label for="image-upload" class="upload-btn">
-        📸 Subir Imagen (Prueba)
-      </label>
-      <input 
-        id="image-upload"
-        type="file" 
-        accept="image/*" 
-        on:change={procesarImagenSubida}
-        disabled={cargandoImagen}
-        style="display:none"
-      />
-      
-      {#if cargandoImagen}
-        <div class="status loading">⏳ Procesando...</div>
-      {/if}
-      
-      {#if usuarioIdentificado}
-        {#if usuarioIdentificado.error}
-          <div class="status error">❌ {usuarioIdentificado.error}</div>
-        {:else}
-          <div class="status success">
-            ✅ <strong>{usuarioIdentificado.nombre}</strong><br/>
-            Similitud: {usuarioIdentificado.confianza}%
-          </div>
-        {/if}
-      {/if}
-    </div>
-  </div>
 </div>
 
 <style>
-  :global(.upload-test-panel) {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 9999;
-    background: rgba(0, 0, 0, 0.85);
-    border: 2px solid #00e5ff;
-    border-radius: 12px;
-    padding: 15px;
-    max-width: 300px;
-    backdrop-filter: blur(10px);
-  }
-
-  :global(.upload-section) {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  :global(.upload-btn) {
-    background: linear-gradient(135deg, #00e5ff, #00b8d4);
-    color: #000;
-    border: none;
-    padding: 10px 15px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 14px;
-    transition: all 0.3s ease;
-    text-align: center;
-  }
-
-  :global(.upload-btn:hover) {
-    transform: scale(1.05);
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.6);
-  }
-
-  :global(.upload-btn:disabled) {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  :global(.status) {
-    padding: 10px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: 'Share Tech Mono', monospace;
-    text-align: center;
-    animation: fadeIn 0.3s ease;
-  }
-
-  :global(.status.loading) {
-    background: rgba(255, 193, 7, 0.2);
-    color: #ffc107;
-    border: 1px solid #ffc107;
-  }
-
-  :global(.status.error) {
-    background: rgba(255, 68, 68, 0.2);
-    color: #ff4444;
-    border: 1px solid #ff4444;
-  }
-
-  :global(.status.success) {
-    background: rgba(0, 230, 118, 0.2);
-    color: #00e676;
-    border: 1px solid #00e676;
-  }
-
   @keyframes fadeIn {
     from {
       opacity: 0;

@@ -68,7 +68,7 @@
           const fechaPerú = `${partsMap.year}-${partsMap.month}-${partsMap.day}`
           
           if (!porFecha[fechaPerú]) {
-            porFecha[fechaPerú] = { entrada: null, salida: null }
+            porFecha[fechaPerú] = []
           }
           
           // Obtener hora en formato HH:MM Perú
@@ -79,13 +79,18 @@
             hour12: true
           })
           
-          if (evento.tipo_evento.toLowerCase() === 'entrada') {
-            porFecha[fechaPerú].entrada = formatterTime
-          } else if (evento.tipo_evento.toLowerCase() === 'salida') {
-            porFecha[fechaPerú].salida = formatterTime
-          }
+          porFecha[fechaPerú].push({
+            tipo: evento.tipo_evento.toLowerCase(),
+            hora: formatterTime,
+            timestamp: fecha.getTime()  // Guardar timestamp para ordenar correctamente
+          })
         })
       }
+
+      // Ordenar eventos dentro de cada fecha por timestamp
+      Object.keys(porFecha).forEach(fecha => {
+        porFecha[fecha].sort((a, b) => a.timestamp - b.timestamp)
+      })
       
       historialPorFecha = porFecha
       console.log('✅ Historial cargado:', historialPorFecha)
@@ -111,27 +116,51 @@
     const fin = new Date(fechaFin)
     
     const registros = []
-    Object.entries(historialPorFecha).forEach(([fecha, registros_fecha]) => {
+    Object.entries(historialPorFecha).forEach(([fecha, eventos]) => {
       const fechaObj = new Date(fecha)
       if (fechaObj >= inicio && fechaObj <= fin) {
         const dia = new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(fechaObj).charAt(0).toUpperCase() + new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(fechaObj).slice(1)
-        const entrada = registros_fecha.entrada || '--:--'
-        const salida = registros_fecha.salida || '--:--'
         
+        // Eventos ya vienen ordenados por timestamp desde cargarHistorial
+        // Crear pares entrada/salida del array de eventos
+        const ciclos = []
+        let cicloActual = { entrada: null, salida: null }
+        
+        eventos.forEach(evt => {
+          if (evt.tipo === 'entrada') {
+            if (cicloActual.salida !== null) {
+              ciclos.push(cicloActual)
+              cicloActual = { entrada: evt.hora, salida: null }
+            } else {
+              cicloActual.entrada = evt.hora
+            }
+          } else if (evt.tipo === 'salida') {
+            cicloActual.salida = evt.hora
+          }
+        })
+        
+        // Agregar el último ciclo aunque no tenga salida
+        if (cicloActual.entrada !== null) {
+          ciclos.push(cicloActual)
+        }
+        
+        // Determinar estado
         let estado = 'ausente'
-        if (entrada !== '--:--' && salida !== '--:--') {
-          const [cH, cM] = entrada.split(':')[0] === '0' || entrada.split(':')[0].length === 2 ? entrada.replace(' a. m.', '').replace(' p. m.', '').split(':') : entrada.split(':')
-          const horaNum = parseInt(cH)
-          estado = horaNum > 8 ? 'tarde' : 'presente'
-        } else if (entrada !== '--:--') {
-          estado = 'presente'
+        if (ciclos.length > 0) {
+          const primerEvento = ciclos[0]
+          if (primerEvento.entrada !== null && primerEvento.salida !== null) {
+            const [cH] = primerEvento.entrada.split(':')
+            const horaNum = parseInt(cH)
+            estado = horaNum > 8 ? 'tarde' : 'presente'
+          } else if (primerEvento.entrada !== null) {
+            estado = 'presente'
+          }
         }
         
         registros.push({
           fecha,
           dia,
-          entrada,
-          salida,
+          ciclos,
           estado
         })
       }
@@ -159,32 +188,100 @@
 
   let totalHoras = $derived.by(() => {
     let totalMinutos = 0
-    Object.values(historialPorFecha).forEach(r => {
-      if (r.entrada && r.entrada !== '--:--' && r.salida && r.salida !== '--:--') {
-        const entrada = r.entrada.replace(' a. m.', '').replace(' p. m.', '')
-        const salida = r.salida.replace(' a. m.', '').replace(' p. m.', '')
-        const [eH, eM] = entrada.split(':').map(Number)
-        const [sH, sM] = salida.split(':').map(Number)
-        const minutos = (sH * 60 + sM) - (eH * 60 + eM)
-        if (minutos > 0) totalMinutos += minutos
-      }
+    Object.values(historialPorFecha).forEach(eventos => {
+      // Eventos ya vienen ordenados por timestamp desde cargarHistorial
+      // Crear ciclos
+      let cicloActual = { entrada: null, salida: null }
+      const ciclos = []
+      
+      eventos.forEach(evt => {
+        if (evt.tipo === 'entrada') {
+          if (cicloActual.salida !== null) {
+            ciclos.push(cicloActual)
+            cicloActual = { entrada: evt.hora, salida: null }
+          } else {
+            cicloActual.entrada = evt.hora
+          }
+        } else if (evt.tipo === 'salida') {
+          cicloActual.salida = evt.hora
+        }
+      })
+      if (cicloActual.entrada !== null) ciclos.push(cicloActual)
+      
+      // Sumar horas de ciclos completos
+      ciclos.forEach(ciclo => {
+        if (ciclo.entrada && ciclo.entrada !== '--:--' && ciclo.salida && ciclo.salida !== '--:--') {
+          try {
+            let entrada = ciclo.entrada.replace(' a. m.', '').replace(' p. m.', '').trim()
+            let salida = ciclo.salida.replace(' a. m.', '').replace(' p. m.', '').trim()
+            
+            // Convertir a 24h si es p.m.
+            if (ciclo.entrada.includes('p. m.')) {
+              const [h, m] = entrada.split(':').map(Number)
+              if (h !== 12) entrada = `${h + 12}:${m}`
+            }
+            if (ciclo.salida.includes('p. m.')) {
+              const [h, m] = salida.split(':').map(Number)
+              if (h !== 12) salida = `${h + 12}:${m}`
+            }
+            
+            const [eH, eM] = entrada.split(':').map(Number)
+            const [sH, sM] = salida.split(':').map(Number)
+            
+            if (!isNaN(eH) && !isNaN(eM) && !isNaN(sH) && !isNaN(sM)) {
+              const minutos = (sH * 60 + sM) - (eH * 60 + eM)
+              if (minutos > 0) totalMinutos += minutos
+            }
+          } catch (e) {
+            // Ignorar error
+          }
+        }
+      })
     })
     const horas = Math.floor(totalMinutos / 60)
     const minutos = totalMinutos % 60
     return { horas, minutos, total: `${horas}h ${minutos}m` }
   })
 
-  const calcularHoras = (entrada, salida) => {
-    if (entrada === '--:--' || salida === '--:--') return '--:--'
-    const entradaLimpia = entrada.replace(' a. m.', '').replace(' p. m.', '')
-    const salidaLimpia = salida.replace(' a. m.', '').replace(' p. m.', '')
-    const [eH, eM] = entradaLimpia.split(':').map(Number)
-    const [sH, sM] = salidaLimpia.split(':').map(Number)
-    const totalMin = (sH * 60 + sM) - (eH * 60 + eM)
-    if (totalMin < 0) return '--:--'
-    const h = Math.floor(totalMin / 60)
-    const m = totalMin % 60
-    return `${h}h ${m}m`
+  const calcularHorasCiclo = (entrada, salida) => {
+    // Si no hay entrada o salida completa, retornar guiones
+    if (!entrada || !salida || entrada === '--:--' || salida === '--:--') return '--:--'
+    
+    try {
+      // Limpiar formatos 12h a 24h (con espacios variables)
+      let entradaLimpia = entrada.replace(/\s*a\.\s*m\./gi, '').replace(/\s*p\.\s*m\./gi, '').trim()
+      let salidaLimpia = salida.replace(/\s*a\.\s*m\./gi, '').replace(/\s*p\.\s*m\./gi, '').trim()
+      
+      // Si tiene "p. m." agregar 12 horas (excepto 12)
+      if (entrada.match(/p\.\s*m\./i)) {
+        const [h, m] = entradaLimpia.split(':').map(Number)
+        if (h !== 12) entradaLimpia = `${h + 12}:${m}`
+      }
+      if (salida.match(/p\.\s*m\./i)) {
+        const [h, m] = salidaLimpia.split(':').map(Number)
+        if (h !== 12) salidaLimpia = `${h + 12}:${m}`
+      }
+      
+      const [eH, eM] = entradaLimpia.split(':').map(Number)
+      const [sH, sM] = salidaLimpia.split(':').map(Number)
+      
+      // Validar que sean números
+      if (isNaN(eH) || isNaN(eM) || isNaN(sH) || isNaN(sM)) return '--:--'
+      
+      const totalMin = (sH * 60 + sM) - (eH * 60 + eM)
+      if (totalMin < 0) return '--:--'
+      
+      const h = Math.floor(totalMin / 60)
+      const m = totalMin % 60
+      
+      // Retornar formato elegante: solo horas si es > 0, solo minutos si es < 60
+      if (h === 0) return `${m}m`
+      if (m === 0) return `${h}h`
+      return `${h}h ${m}m`
+    } catch (e) {
+      console.error('Error calculando horas:', e)
+      return '--:--'
+    }
   }
 
   const actualizarRango = (rango) => {
@@ -354,7 +451,7 @@
         <!-- Tabla de historial -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden">
           <div class="hidden lg:grid grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-700/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>Día</span><span>Fecha</span><span>Entrada</span><span>Salida</span><span>Hora trabajo</span><span>Estado</span>
+            <span>Día</span><span>Fecha</span><span>Entrada</span><span>Salida</span><span>Horas Trabajadas</span><span>Estado</span>
           </div>
           <div class="divide-y divide-slate-100 dark:divide-slate-700">
             {#if cargandoHistorial}
@@ -362,17 +459,28 @@
             {:else if historialFiltrado.length === 0}
               <div class="py-12 text-center text-slate-400 text-sm">Sin registros para este rango de fechas</div>
             {:else}
-              {#each historialFiltrado as r}
-                <div class="flex flex-col lg:grid lg:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-2 lg:gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors items-start lg:items-center">
-                  <p class="text-sm font-semibold">{r.dia}</p>
-                  <p class="text-sm text-slate-500">{r.fecha}</p>
-                  <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.entrada}</p>
-                  <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.salida}</p>
-                  <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{calcularHoras(r.entrada, r.salida)}</p>
-                  <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
-                    {r.estado}
-                  </span>
-                </div>
+              {#each historialFiltrado as r, idx}
+                {#each r.ciclos as ciclo, cicloIdx}
+                  <div class="flex flex-col lg:grid lg:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-2 lg:gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors items-start lg:items-center">
+                    {#if cicloIdx === 0}
+                      <p class="text-sm font-semibold">{r.dia}</p>
+                      <p class="text-sm text-slate-500">{r.fecha}</p>
+                    {:else}
+                      <p class="text-sm text-slate-400">-</p>
+                      <p class="text-sm text-slate-400">-</p>
+                    {/if}
+                    <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{ciclo.entrada || '--:--'}</p>
+                    <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{ciclo.salida || '--:--'}</p>
+                    <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{calcularHorasCiclo(ciclo.entrada, ciclo.salida)}</p>
+                    {#if cicloIdx === 0}
+                      <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
+                        {r.estado}
+                      </span>
+                    {:else}
+                      <span class="text-sm text-slate-400">-</span>
+                    {/if}
+                  </div>
+                {/each}
               {/each}
             {/if}
           </div>

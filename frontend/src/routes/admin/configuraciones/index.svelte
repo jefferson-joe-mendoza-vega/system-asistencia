@@ -3,15 +3,28 @@
   import AdminBottomNav from '../components/AdminBottomNav.svelte'
   import AdminHeader    from '../components/AdminHeader.svelte'
   import { obtenerIPsAutorizadas, crearIPAutorizada, eliminarIP } from '../../../lib/api/ips.js'
+  import { changeCredentials, getAuthUser } from '../../../lib/auth.js'
 
+  // Estado para IPs
   let ipActual = $state('')
   let ipIngresada = $state('')
   let nombreIP = $state('')
   let ipsGuardadas = $state([])
-  let cargando = $state(false)
   let cargandoIPs = $state(false)
-  let error = $state('')
-  let exito = $state('')
+  let errorIPs = $state('')
+  let exitoIPs = $state('')
+
+  // Estado para cambio de credenciales
+  let currentPassword = $state('')
+  let newUsername = $state('')
+  let newPassword = $state('')
+  let newPasswordConfirm = $state('')
+  let cargandoCredenciales = $state(false)
+  let errorCredenciales = $state('')
+  let exitoCredenciales = $state('')
+  let showCurrentPassword = $state(false)
+  let showNewPassword = $state(false)
+  let usuarioActual = $derived(getAuthUser())
 
   // Cargar IPs autorizadas al montar
   const cargarIPsAutorizadas = async () => {
@@ -27,48 +40,91 @@
     }
   }
 
+  // Cambiar credenciales
+  const handleChangeCredentials = async () => {
+    errorCredenciales = ''
+    exitoCredenciales = ''
+
+    // Validación
+    if (!currentPassword) {
+      errorCredenciales = 'Ingresa tu contraseña actual'
+      return
+    }
+
+    if (!newUsername && !newPassword) {
+      errorCredenciales = 'Ingresa al menos un nuevo dato (usuario o contraseña)'
+      return
+    }
+
+    if (newPassword && newPassword !== newPasswordConfirm) {
+      errorCredenciales = 'Las contraseñas no coinciden'
+      return
+    }
+
+    if (newPassword && newPassword.length < 6) {
+      errorCredenciales = 'La nueva contraseña debe tener al menos 6 caracteres'
+      return
+    }
+
+    cargandoCredenciales = true
+    const result = await changeCredentials(currentPassword, newUsername, newPassword)
+
+    if (result.ok) {
+      exitoCredenciales = result.message
+      currentPassword = ''
+      newUsername = ''
+      newPassword = ''
+      newPasswordConfirm = ''
+      setTimeout(() => exitoCredenciales = '', 3000)
+    } else {
+      errorCredenciales = result.error
+    }
+
+    cargandoCredenciales = false
+  }
+
   // Obtener IP pública actual
   const obtenerIPActual = async () => {
-    cargando = true
-    error = ''
-    exito = ''
+    cargandoIPs = true
+    errorIPs = ''
+    exitoIPs = ''
     
     try {
       const response = await fetch('https://api.ipify.org?format=json')
       const data = await response.json()
       ipActual = data.ip
       ipIngresada = data.ip
-      exito = 'IP obtenida correctamente'
-      setTimeout(() => exito = '', 3000)
+      exitoIPs = 'IP obtenida correctamente'
+      setTimeout(() => exitoIPs = '', 3000)
     } catch (err) {
-      error = 'Error al obtener la IP: ' + err.message
+      errorIPs = 'Error al obtener la IP: ' + err.message
       console.error(err)
     } finally {
-      cargando = false
+      cargandoIPs = false
     }
   }
 
   // Guardar IP permitida en el backend
   const guardarIPPermitida = async () => {
     if (!ipIngresada.trim()) {
-      error = 'Por favor ingresa una dirección IP válida'
+      errorIPs = 'Por favor ingresa una dirección IP válida'
       return
     }
     
     // Validar formato básico de IP
     const regexIP = /^(\d{1,3}\.){3}\d{1,3}$/
     if (!regexIP.test(ipIngresada)) {
-      error = 'Formato de IP inválido. Usa: xxx.xxx.xxx.xxx'
+      errorIPs = 'Formato de IP inválido. Usa: xxx.xxx.xxx.xxx'
       return
     }
     
-    cargando = true
-    error = ''
-    exito = ''
+    cargandoIPs = true
+    errorIPs = ''
+    exitoIPs = ''
     
     try {
       await crearIPAutorizada(ipIngresada, nombreIP || null)
-      exito = '✓ IP autorizada guardada correctamente'
+      exitoIPs = '✓ IP autorizada guardada correctamente'
       
       // Limpiar campos
       ipIngresada = ''
@@ -77,12 +133,12 @@
       // Recargar lista
       await cargarIPsAutorizadas()
       
-      setTimeout(() => exito = '', 3000)
+      setTimeout(() => exitoIPs = '', 3000)
     } catch (err) {
-      error = err.message || 'Error al guardar la IP'
+      errorIPs = err.message || 'Error al guardar la IP'
       console.error('Error:', err)
     } finally {
-      cargando = false
+      cargandoIPs = false
     }
   }
 
@@ -92,11 +148,11 @@
     
     try {
       await eliminarIP(id)
-      exito = '✓ IP eliminada correctamente'
+      exitoIPs = '✓ IP eliminada correctamente'
       await cargarIPsAutorizadas()
-      setTimeout(() => exito = '', 3000)
+      setTimeout(() => exitoIPs = '', 3000)
     } catch (err) {
-      error = 'Error al eliminar la IP: ' + err.message
+      errorIPs = 'Error al eliminar la IP: ' + err.message
       console.error('Error:', err)
     }
   }
@@ -104,12 +160,13 @@
   // Copiar IP al campo de entrada
   const copiarIP = (ip) => {
     ipIngresada = ip
-    exito = 'IP copiada al campo'
-    setTimeout(() => exito = '', 2000)
+    exitoIPs = 'IP copiada al campo'
+    setTimeout(() => exitoIPs = '', 2000)
   }
 
   // Montar componente
-  $effect.pre(async () => {
+  import { onMount } from 'svelte'
+  onMount(async () => {
     await cargarIPsAutorizadas()
   })
 </script>
@@ -134,17 +191,17 @@
       </div>
 
       <!-- Mensajes de estado -->
-      {#if error}
+      {#if errorIPs}
         <div class="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-2">
           <span class="material-symbols-outlined text-red-600 text-[20px]">error</span>
-          <p class="text-sm text-red-700 dark:text-red-400">{error}</p>
+          <p class="text-sm text-red-700 dark:text-red-400">{errorIPs}</p>
         </div>
       {/if}
 
-      {#if exito}
+      {#if exitoIPs}
         <div class="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 flex items-center gap-2">
           <span class="material-symbols-outlined text-green-600 text-[20px]">check_circle</span>
-          <p class="text-sm text-green-700 dark:text-green-400">{exito}</p>
+          <p class="text-sm text-green-700 dark:text-green-400">{exitoIPs}</p>
         </div>
       {/if}
 
@@ -152,10 +209,10 @@
       <div class="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-4 space-y-3">
         <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">1. Obtener tu IP pública actual</p>
         <div class="flex gap-2 flex-wrap">
-          <button onclick={obtenerIPActual} disabled={cargando}
+          <button onclick={obtenerIPActual} disabled={cargandoIPs}
             class="px-4 py-2.5 text-sm font-semibold rounded-lg bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2">
-            <span class="material-symbols-outlined text-[18px]">{cargando ? 'hourglass_empty' : 'cloud_download'}</span>
-            {cargando ? 'Obteniendo...' : 'Obtener IP actual'}
+            <span class="material-symbols-outlined text-[18px]">{cargandoIPs ? 'hourglass_empty' : 'cloud_download'}</span>
+            {cargandoIPs ? 'Obteniendo...' : 'Obtener IP actual'}
           </button>
         </div>
 
@@ -186,10 +243,10 @@
           <input type="text" bind:value={nombreIP} placeholder="Nombre descriptivo (opcional - Ej: Oficina Principal)"
             class="w-full px-4 py-3 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition" />
 
-          <button onclick={guardarIPPermitida} disabled={cargando}
+          <button onclick={guardarIPPermitida} disabled={cargandoIPs}
             class="w-full px-4 py-2.5 text-sm font-semibold rounded-lg bg-green-500 text-white hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2">
             <span class="material-symbols-outlined text-[18px]">save</span>
-            {cargando ? 'Guardando...' : 'Agregar IP autorizada'}
+            {cargandoIPs ? 'Guardando...' : 'Agregar IP autorizada'}
           </button>
         </div>
       </div>
@@ -234,6 +291,129 @@
             {/each}
           </div>
         {/if}
+      </div>
+    </div>
+
+    <!-- Tarjeta de Cambio de Credenciales -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-6 space-y-5">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="size-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-purple-600 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]">lock_person</span>
+        </div>
+        <div>
+          <h2 class="text-lg font-semibold">Cambiar Credenciales</h2>
+          <p class="text-sm text-slate-400">Usuario actual: <span class="font-bold">{usuarioActual?.username || 'Admin'}</span></p>
+        </div>
+      </div>
+
+      <!-- Mensajes de estado -->
+      {#if errorCredenciales}
+        <div class="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-2">
+          <span class="material-symbols-outlined text-red-600 text-[20px]">error</span>
+          <p class="text-sm text-red-700 dark:text-red-400">{errorCredenciales}</p>
+        </div>
+      {/if}
+
+      {#if exitoCredenciales}
+        <div class="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 flex items-center gap-2">
+          <span class="material-symbols-outlined text-green-600 text-[20px]">check_circle</span>
+          <p class="text-sm text-green-700 dark:text-green-400">{exitoCredenciales}</p>
+        </div>
+      {/if}
+
+      <!-- Formulario -->
+      <div class="space-y-4">
+        <!-- Contraseña Actual -->
+        <div>
+          <label for="currentPass" class="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Contraseña Actual</label>
+          <div class="relative">
+            <input
+              type={showCurrentPassword ? 'text' : 'password'}
+              id="currentPass"
+              bind:value={currentPassword}
+              placeholder="Ingresa tu contraseña actual"
+              disabled={cargandoCredenciales}
+              class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+            />
+            <button
+              type="button"
+              onclick={() => showCurrentPassword = !showCurrentPassword}
+              class="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-500 hover:text-slate-700"
+            >
+              <span class="material-symbols-outlined text-sm">
+                {showCurrentPassword ? 'visibility_off' : 'visibility'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Nuevo Usuario -->
+        <div>
+          <label for="newUser" class="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Nuevo Usuario (Opcional)</label>
+          <input
+            type="text"
+            id="newUser"
+            bind:value={newUsername}
+            placeholder="Dejar vacío para no cambiar"
+            disabled={cargandoCredenciales}
+            class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+          />
+        </div>
+
+        <!-- Nueva Contraseña -->
+        <div>
+          <label for="newPass" class="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Nueva Contraseña (Opcional)</label>
+          <div class="relative">
+            <input
+              type={showNewPassword ? 'text' : 'password'}
+            id="newPass"
+              bind:value={newPassword}
+              placeholder="Dejar vacío para no cambiar"
+              disabled={cargandoCredenciales}
+              class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+            />
+            <button
+              type="button"
+              onclick={() => showNewPassword = !showNewPassword}
+              class="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-500 hover:text-slate-700"
+            >
+              <span class="material-symbols-outlined text-sm">
+                {showNewPassword ? 'visibility_off' : 'visibility'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Confirmar Contraseña -->
+        {#if newPassword}
+          <div>
+            <label for="confirmPass" class="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Confirmar Nueva Contraseña</label>
+            <input
+              type="password"
+            id="confirmPass"
+              bind:value={newPasswordConfirm}
+              placeholder="Confirma tu nueva contraseña"
+              disabled={cargandoCredenciales}
+              class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+            />
+          </div>
+        {/if}
+
+        <!-- Botón -->
+        <button
+          type="button"
+          onclick={handleChangeCredentials}
+          disabled={cargandoCredenciales}
+          class="w-full py-2 bg-gradient-to-r from-purple-600 to-purple-700 text-white font-semibold rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+          {#if cargandoCredenciales}
+            <span class="material-symbols-outlined text-sm animate-spin">loading</span>
+            Actualizando...
+          {:else}
+            <span class="material-symbols-outlined text-sm">save</span>
+            Guardar Cambios
+          {/if}
+        </button>
       </div>
     </div>
 
@@ -308,5 +488,14 @@
     :global(#main-wrapper) {
       margin-left: 0;
     }
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  :global(.animate-spin) {
+    animation: spin 1s linear infinite;
   }
 </style>

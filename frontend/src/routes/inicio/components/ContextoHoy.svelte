@@ -1,5 +1,6 @@
 <script>
   import { obtenerHoraPerú, verificarIPAutorizada, obtenerDispositivoID, obtenerIPPublica } from '../../../lib/api/eventos.js';
+  import { iniciarSecuencia, completarPaso, validarSecuencia, limpiarSecuencia, SEQUENCE_STEPS, obtenerProgreso } from '../../../lib/verificacionSequence.js';
   
   const sleep = ms => new Promise(r => setTimeout(r, ms))
 
@@ -13,12 +14,14 @@
   let ubicacionVerificada = $state(false)
   let ubicacionMensaje = $state('Verificando...')
   let deviceId = $state('...')
+  let progreso = $state(0)
 
   // Inicializar datos
   async function inicializarDatos() {
     // Hora Perú
     const { hora } = obtenerHoraPerú();
     horaPerú = hora;
+    completarPaso(SEQUENCE_STEPS.HORA, { hora });
 
     // Device ID
     deviceId = obtenerDispositivoID().substring(0, 8).toUpperCase();
@@ -28,16 +31,25 @@
     const { autorizada, nombre } = await verificarIPAutorizada(ipPublica);
     ubicacionVerificada = autorizada;
     ubicacionMensaje = autorizada ? `${nombre || 'Autorizado'}` : '❌ No autorizado';
+    completarPaso(SEQUENCE_STEPS.UBICACION, { ip: ipPublica, autorizada, nombre });
 
     // Guardar en sessionStorage para usar después
     sessionStorage.setItem('ip_verificada', autorizada ? 'true' : 'false');
     sessionStorage.setItem('ip_publica', ipPublica);
     sessionStorage.setItem('dispositivo_id', obtenerDispositivoID());
+    
+    // Actualizar progreso
+    progreso = obtenerProgreso();
+    console.log(`Progreso: ${progreso}%`);
   }
 
   /** Anima tarjetas hasta la de escaneo facial, luego abre el escáner */
   export async function animar(tipo = 'entrada') {
-    // Inicializar datos de verificación
+    // 1️⃣ Iniciar secuencia de verificación
+    console.log(`📋 Iniciando secuencia de verificación: ${tipo}`);
+    iniciarSecuencia(tipo);
+
+    // 2️⃣ Inicializar datos de verificación
     await inicializarDatos();
 
     if (!containerEl) {

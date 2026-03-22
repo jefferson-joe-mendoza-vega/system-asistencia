@@ -1,4 +1,6 @@
 <script>
+  import { logout, getAuthUser } from '../../../lib/auth.js'
+
   let { active = '/admin' } = $props();
 
   const links = [
@@ -12,6 +14,18 @@
   const configLinks = [
     { href: '/admin/configuraciones', icon: 'settings', label: 'Configuraciones' },
   ];
+
+  let user = $derived(getAuthUser())
+
+  function handleLogout() {
+    logout()
+    window.location.href = '/'
+  }
+
+  function navigate(href) {
+    window.history.pushState(null, '', href)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
 </script>
 
 <aside id="sidebar" class="bg-white dark:bg-slate-900 z-50">

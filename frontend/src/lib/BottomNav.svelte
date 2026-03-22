@@ -1,5 +1,29 @@
 <script>
-    let { active = "/" } = $props();
+    import LoginModal from '../components/LoginModal.svelte'
+    import { isAuthenticated, logout } from '../lib/auth.js'
+    
+    let { active = "/" } = $props()
+    let showLoginModal = $state(false)
+
+    function handleProfileClick() {
+        if (isAuthenticated()) {
+            // Si está autenticado, mostrar menú (aquí podría ir logout)
+            const confirmed = confirm('¿Cerrar sesión?')
+            if (confirmed) {
+                logout()
+                window.location.href = '/'
+            }
+        } else {
+            // Si no está autenticado, mostrar login modal
+            showLoginModal = true
+        }
+    }
+
+    function handleLoginSuccess() {
+        showLoginModal = false
+        // Redirigir a /admin después del login exitoso
+        window.location.href = '/admin'
+    }
 </script>
 
 <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe z-50 transition-colors duration-300">
@@ -33,10 +57,19 @@
         </a> 
         
         <!-- Perfil -->
-        <button type="button" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-            <span class="material-symbols-outlined">person</span> 
-            <span class="text-[10px] font-bold uppercase tracking-wider">Perfil</span>
+        <button 
+            type="button" 
+            on:click={handleProfileClick}
+            class="flex flex-col items-center gap-1 {isAuthenticated() ? 'text-indigo-600 hover:text-indigo-700' : 'text-slate-400 hover:text-slate-600'} dark:hover:text-slate-300 transition-colors"
+            title={isAuthenticated() ? 'Click para cerrar sesión' : 'Click para iniciar sesión'}
+        >
+            <span class="material-symbols-outlined">{isAuthenticated() ? 'verified_user' : 'person'}</span> 
+            <span class="text-[10px] font-bold uppercase tracking-wider">{isAuthenticated() ? 'Admin' : 'Perfil'}</span>
         </button>
         
     </div>
 </nav>
+
+{#if showLoginModal}
+    <LoginModal onLoginSuccess={handleLoginSuccess} />
+{/if}

@@ -14,12 +14,15 @@
   import BottomNav         from '../../lib/BottomNav.svelte'
   import OverlayExito      from './components/OverlayExito.svelte'
   import ConfirmDialog     from './components/ConfirmDialog.svelte'
-  import { registrarEventoAsistencia, obtenerDispositivoID, obtenerIPPublica } from '../../lib/api/eventos.js'
+  import ErrorUbicacion    from './components/ErrorUbicacion.svelte'
+  import { registrarEventoAsistencia, obtenerDispositivoID, obtenerIPPublica, verificarIPAutorizada } from '../../lib/api/eventos.js'
+  import { validarSecuencia, limpiarSecuencia } from '../../lib/verificacionSequence.js'
 
   // Referencias a componentes hijos que tienen métodos
   let contextoHoyRef
   let overlayExitoRef
   let confirmDialogRef
+  let errorUbicacionRef
 
   let contextoVisible = false
   let overlayMostrandose = false
@@ -49,21 +52,63 @@
 
   // Función que ejecuta la animación (una vez confirmado)
   async function procederConAnimacion() {
-    console.log('Animación iniciada con tipo:', tipoRegistroActual);
-    contextoVisible = true;
+    console.log('Verificando autorización de IP...');
     
-    setTimeout(async () => {
-      console.log('Llamando animar, contextoHoyRef:', !!contextoHoyRef);
-      if (contextoHoyRef && contextoHoyRef.animar) {
-        await contextoHoyRef.animar(tipoRegistroActual);
+    try {
+      // 1️⃣ Obtener IP pública
+      const ipPublica = await obtenerIPPublica();
+      console.log('IP pública obtenida:', ipPublica);
+      
+      // 2️⃣ Verificar si está autorizada
+      const { autorizada, nombre } = await verificarIPAutorizada(ipPublica);
+      console.log('IP autorizada:', autorizada, 'Nombre:', nombre);
+      
+      // 3️⃣ Si NO está autorizada, mostrar error
+      if (!autorizada) {
+        console.warn('❌ IP no autorizada:', ipPublica);
+        if (errorUbicacionRef && errorUbicacionRef.mostrar) {
+          await errorUbicacionRef.mostrar(ipPublica, procederConAnimacion);
+        }
+        return;
       }
-    }, 200);
+      
+      // 4️⃣ Si ESTÁ autorizada, proceder con animación
+      console.log('✅ Animación iniciada con tipo:', tipoRegistroActual);
+      contextoVisible = true;
+      
+      setTimeout(async () => {
+        console.log('Llamando animar, contextoHoyRef:', !!contextoHoyRef);
+        if (contextoHoyRef && contextoHoyRef.animar) {
+          await contextoHoyRef.animar(tipoRegistroActual);
+        }
+      }, 200);
+    } catch (error) {
+      console.error('Error en verificación de IP:', error);
+      // En caso de error en la verificación, mostrar error también
+      const ipPublica = await obtenerIPPublica().catch(() => 'desconocida');
+      if (errorUbicacionRef && errorUbicacionRef.mostrar) {
+        await errorUbicacionRef.mostrar(ipPublica, procederConAnimacion);
+      }
+    }
   }
 
   // Cuando regresa del escaner, continuar la animación
   onMount(async () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('verificacion') === 'completa') {
+      // 1️⃣ Validar que la secuencia esté completa
+      const { valida, pasos, faltantes } = validarSecuencia();
+      console.log('Validando secuencia...', { valida, pasos, faltantes });
+
+      if (!valida) {
+        console.warn('❌ Secuencia incompleta o expirada:', faltantes);
+        limpiarSecuencia();
+        window.history.replaceState({}, '', '/');
+        return;
+      }
+
+      console.log('✅ Secuencia completa y válida');
+      
       // Mostrar ContextoHoy para que sus elementos estén en el DOM
       contextoVisible = true;
 
@@ -191,6 +236,9 @@
 
 <!-- Modal de Confirmación -->
 <ConfirmDialog bind:this={confirmDialogRef} />
+
+<!-- Modal de Error de Ubicación -->
+<ErrorUbicacion bind:this={errorUbicacionRef} />
 
 <style>
   /* Cualquier estilo adicional específico de esta vista */

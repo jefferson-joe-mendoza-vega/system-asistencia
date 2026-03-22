@@ -4,6 +4,7 @@
  */
 import { Router }                  from 'itty-router'
 
+import authRoutes                  from './modules/auth/index.js'
 import { empleadosRoutes }         from './modules/empleados/index.js'
 import { asistenciaRoutes }        from './modules/asistencia/index.js'
 import { horarioRoutes }           from './modules/horario/index.js'
@@ -11,6 +12,10 @@ import { reportesRoutes }          from './modules/reportes/index.js'
 import { ipsAutorizadasRoutes }    from './modules/ips_autorizadas/index.js'
 
 export const router = Router()
+
+// ── Autenticación ────────────────────────────────────────────────────────────
+router.all('/api/auth',            (req, env) => authRoutes.fetch(req, env))
+router.all('/api/auth/*',          (req, env) => authRoutes.fetch(req, env))
 
 // ── Módulos ──────────────────────────────────────────────────────────────────
 router.all('/api/empleados',           req => empleadosRoutes.fetch(req))
