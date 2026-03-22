@@ -61,6 +61,28 @@ export class AsistenciaRepository {
     return data
   }
 
+  /**
+   * Obtiene el último evento registrado del empleado (de hoy o más reciente)
+   * @param {string} empleado_id - ID del empleado
+   * @returns {object|null} Último evento o null si no hay
+   */
+  async obtenerÚltimoEvento(empleado_id) {
+    const { data, error } = await this.db
+      .from(EventoModel.TABLE)
+      .select('*')
+      .eq('empleado_id', empleado_id)
+      .order('fecha_hora', { ascending: false })
+      .limit(1)
+      .single()
+    
+    if (error && error.code === 'PGRST116') {
+      // No hay registros
+      return null
+    }
+    if (error) throw error
+    return data
+  }
+
   // Generar UUID v4 en JavaScript
   generateUUID() {
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {

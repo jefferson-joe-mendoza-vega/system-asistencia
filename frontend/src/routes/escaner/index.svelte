@@ -27,6 +27,18 @@
   let nombreBienvenida = '';
   let idBienvenida = '';
 
+  // ⚠️ MANEJO DE ERRORES
+  let mostrarError = false;
+  let mensajeError = '';
+  
+  function mostrarMensajeError(mensaje, duracion = 4000) {
+    mensajeError = mensaje;
+    mostrarError = true;
+    setTimeout(() => {
+      mostrarError = false;
+    }, duracion);
+  }
+
   // 🖼️ FUNCIÓN PARA PROCESAR IMAGEN SUBIDA
   async function procesarImagenSubida(event) {
     const file = event.target.files?.[0];
@@ -209,7 +221,11 @@
         console.log(`✅ Evento registrado: ${nombre} (${tipoEventoRegistrar})`);
       } catch (regError) {
         console.error('⚠️ Error registrando evento:', regError);
-        // No retornar, continuar de todas formas
+        // Mostrar error de validación al usuario
+        const mensajeError = regError?.message || 'Error al registrar el evento';
+        mostrarMensajeError(mensajeError);
+        // Retornar sin continuar
+        return;
       }
       
       // 6️⃣ Guardar datos en sessionStorage para mostrar en inicio
@@ -830,6 +846,14 @@
     </div>
   {/if}
 
+  <!-- ⚠️ MENSAJE DE ERROR FLOTANTE -->
+  {#if mostrarError}
+    <div class="error-message-floating">
+      <span class="error-icon">❌</span>
+      <span class="error-text">{mensajeError}</span>
+    </div>
+  {/if}
+
   <!-- 🖼️ PANEL TEMPORAL PARA PRUEBAS: Subir Imagen -->
   <div class="upload-test-panel">
     <div class="upload-section">
@@ -1015,6 +1039,60 @@
     }
     50% {
       transform: scale(1.2);
+    }
+  }
+
+  /* ⚠️ ERROR MESSAGE FLOATING */
+  :global(.error-message-floating) {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(220, 38, 38, 0.95);
+    border: 2px solid #dc2626;
+    border-radius: 12px;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 50000;
+    font-family: 'Share Tech Mono', monospace;
+    box-shadow: 0 0 20px rgba(220, 38, 38, 0.5), 0 0 40px rgba(220, 38, 38, 0.3);
+    animation: errorSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    backdrop-filter: blur(8px);
+  }
+
+  :global(.error-icon) {
+    font-size: 24px;
+    animation: errorPulse 0.6s ease-in-out infinite;
+  }
+
+  :global(.error-text) {
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    max-width: 400px;
+    word-wrap: break-word;
+  }
+
+  @keyframes errorSlideIn {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  }
+
+  @keyframes errorPulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.15);
     }
   }
 

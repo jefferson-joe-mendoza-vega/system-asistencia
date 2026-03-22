@@ -1,72 +1,101 @@
 <script>
+  import { onMount } from 'svelte'
   import AdminSidebar   from '../components/AdminSidebar.svelte'
   import AdminBottomNav from '../components/AdminBottomNav.svelte'
   import AdminHeader    from '../components/AdminHeader.svelte'
+  import { API_BASE_URL } from '../../../lib/config/api.js'
 
-  // Base de datos de empleados
-  const empleados = [
-    { id: 1, nombre: 'Ana García', depto: 'TI' },
-    { id: 2, nombre: 'Carlos Ruiz', depto: 'TI' },
-    { id: 3, nombre: 'María López', depto: 'Finanzas' },
-    { id: 4, nombre: 'Pedro Soto', depto: 'Ventas' },
-    { id: 5, nombre: 'Laura Díaz', depto: 'Recursos' },
-    { id: 6, nombre: 'Juan Morales', depto: 'TI' },
-  ]
-
-  // Historial de asistencia (más datos para mejor demostración)
-  const historialAsistencia = {
-    1: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '08:05', salida: '17:10', estado: 'presente' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '07:58', salida: '17:00', estado: 'presente' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:10', salida: '17:05', estado: 'presente' },
-      { fecha: '2026-03-13', dia: 'Jueves', entrada: '09:15', salida: '17:30', estado: 'tarde' },
-      { fecha: '2026-03-12', dia: 'Miércoles', entrada: '--:--', salida: '--:--', estado: 'justificado' },
-      { fecha: '2026-03-11', dia: 'Martes', entrada: '08:02', salida: '17:05', estado: 'presente' },
-    ],
-    2: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '09:20', salida: '18:15', estado: 'tarde' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-    ],
-    3: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '07:55', salida: '17:05', estado: 'presente' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:05', salida: '17:10', estado: 'presente' },
-    ],
-    4: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '08:30', salida: '17:30', estado: 'tarde' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-    ],
-    5: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '08:10', salida: '17:15', estado: 'presente' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '08:05', salida: '17:00', estado: 'presente' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-    ],
-    6: [
-      { fecha: '2026-03-18', dia: 'Martes', entrada: '--:--', salida: '--:--', estado: 'justificado' },
-      { fecha: '2026-03-17', dia: 'Lunes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-      { fecha: '2026-03-16', dia: 'Domingo', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-15', dia: 'Sábado', entrada: '--:--', salida: '--:--', estado: 'ausente' },
-      { fecha: '2026-03-14', dia: 'Viernes', entrada: '08:00', salida: '17:00', estado: 'presente' },
-    ],
-  }
-
+  let empleados = $state([])
+  let cargandoEmpleados = $state(true)
+  let historialPorFecha = $state({})
+  let cargandoHistorial = $state(false)
   let busqueda = $state('')
   let empleadoSeleccionado = $state(null)
   let filtroRango = $state('semana')
-  let fechaInicio = $state('2026-03-11')
-  let fechaFin = $state('2026-03-18')
+  let fechaInicio = $state('')
+  let fechaFin = $state('')
+
+  // Cargar empleados al montar el componente
+  onMount(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/empleados`)
+      const result = await response.json()
+      empleados = result.data || []
+      console.log('✅ Empleados cargados:', empleados)
+    } catch (error) {
+      console.error('❌ Error cargando empleados:', error)
+      empleados = []
+    } finally {
+      cargandoEmpleados = false
+    }
+    // Inicializar rango (últimos 7 días)
+    const hoy = new Date()
+    const hace7 = new Date(hoy)
+    hace7.setDate(hoy.getDate() - 7)
+    fechaInicio = hace7.toISOString().split('T')[0]
+    fechaFin = hoy.toISOString().split('T')[0]
+  })
+
+  // Obtener historial cuando se selecciona un empleado
+  async function cargarHistorial(empleado) {
+    if (!empleado) return
+    cargandoHistorial = true
+    try {
+      const url = `${API_BASE_URL}/api/asistencia/eventos?empleado_id=${empleado.id}`
+      const response = await fetch(url)
+      const result = await response.json()
+      
+      // Agrupar eventos por fecha
+      const porFecha = {}
+      if (result.data && Array.isArray(result.data)) {
+        result.data.forEach(evento => {
+          // Convertir a UTC si no tiene Z
+          const fechaFormato = evento.fecha_hora.endsWith('Z') ? evento.fecha_hora : `${evento.fecha_hora}Z`
+          const fecha = new Date(fechaFormato)
+          
+          // Obtener fecha en Perú timezone
+          const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Lima',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          })
+          const partsDate = formatter.formatToParts(fecha)
+          const partsMap = {}
+          partsDate.forEach(part => {
+            partsMap[part.type] = part.value
+          })
+          const fechaPerú = `${partsMap.year}-${partsMap.month}-${partsMap.day}`
+          
+          if (!porFecha[fechaPerú]) {
+            porFecha[fechaPerú] = { entrada: null, salida: null }
+          }
+          
+          // Obtener hora en formato HH:MM Perú
+          const formatterTime = fecha.toLocaleTimeString('es-PE', {
+            timeZone: 'America/Lima',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+          })
+          
+          if (evento.tipo_evento.toLowerCase() === 'entrada') {
+            porFecha[fechaPerú].entrada = formatterTime
+          } else if (evento.tipo_evento.toLowerCase() === 'salida') {
+            porFecha[fechaPerú].salida = formatterTime
+          }
+        })
+      }
+      
+      historialPorFecha = porFecha
+      console.log('✅ Historial cargado:', historialPorFecha)
+    } catch (error) {
+      console.error('❌ Error cargando historial:', error)
+      historialPorFecha = {}
+    } finally {
+      cargandoHistorial = false
+    }
+  }
 
   // Filtrar empleados por búsqueda
   let empleadosFiltrados = $derived(
@@ -75,28 +104,41 @@
     )
   )
 
-  // Obtener historial del empleado seleccionado filtrado por rango de fechas
+  // Procesar historial filtrado por rango de fechas
   let historialFiltrado = $derived.by(() => {
     if (!empleadoSeleccionado) return []
-    const registros = historialAsistencia[empleadoSeleccionado.id] || []
     const inicio = new Date(fechaInicio)
     const fin = new Date(fechaFin)
-    return registros.filter(r => {
-      const fecha = new Date(r.fecha)
-      return fecha >= inicio && fecha <= fin
-    }).sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    
+    const registros = []
+    Object.entries(historialPorFecha).forEach(([fecha, registros_fecha]) => {
+      const fechaObj = new Date(fecha)
+      if (fechaObj >= inicio && fechaObj <= fin) {
+        const dia = new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(fechaObj).charAt(0).toUpperCase() + new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(fechaObj).slice(1)
+        const entrada = registros_fecha.entrada || '--:--'
+        const salida = registros_fecha.salida || '--:--'
+        
+        let estado = 'ausente'
+        if (entrada !== '--:--' && salida !== '--:--') {
+          const [cH, cM] = entrada.split(':')[0] === '0' || entrada.split(':')[0].length === 2 ? entrada.replace(' a. m.', '').replace(' p. m.', '').split(':') : entrada.split(':')
+          const horaNum = parseInt(cH)
+          estado = horaNum > 8 ? 'tarde' : 'presente'
+        } else if (entrada !== '--:--') {
+          estado = 'presente'
+        }
+        
+        registros.push({
+          fecha,
+          dia,
+          entrada,
+          salida,
+          estado
+        })
+      }
+    })
+    
+    return registros.sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
   })
-
-  // Calcular horas de trabajo (formato: 8h 45m)
-  const calcularHoras = (entrada, salida) => {
-    if (entrada === '--:--' || salida === '--:--') return '--:--'
-    const [eH, eM] = entrada.split(':').map(Number)
-    const [sH, sM] = salida.split(':').map(Number)
-    const totalMin = (sH * 60 + sM) - (eH * 60 + eM)
-    const h = Math.floor(totalMin / 60)
-    const m = totalMin % 60
-    return `${h}h ${m}m`
-  }
 
   const badge = (e) => ({
     presente:    'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
@@ -105,7 +147,6 @@
     justificado: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400',
   }[e] ?? '')
 
-  // Estadísticas del empleado seleccionado
   let estadisticas = $derived.by(() => {
     const registros = historialFiltrado
     return {
@@ -116,29 +157,39 @@
     }
   })
 
-  // Calcular total de horas trabajadas
   let totalHoras = $derived.by(() => {
-    const registros = historialFiltrado
     let totalMinutos = 0
-    
-    registros.forEach(r => {
-      if (r.entrada !== '--:--' && r.salida !== '--:--') {
-        const [eH, eM] = r.entrada.split(':').map(Number)
-        const [sH, sM] = r.salida.split(':').map(Number)
+    Object.values(historialPorFecha).forEach(r => {
+      if (r.entrada && r.entrada !== '--:--' && r.salida && r.salida !== '--:--') {
+        const entrada = r.entrada.replace(' a. m.', '').replace(' p. m.', '')
+        const salida = r.salida.replace(' a. m.', '').replace(' p. m.', '')
+        const [eH, eM] = entrada.split(':').map(Number)
+        const [sH, sM] = salida.split(':').map(Number)
         const minutos = (sH * 60 + sM) - (eH * 60 + eM)
-        totalMinutos += minutos
+        if (minutos > 0) totalMinutos += minutos
       }
     })
-    
     const horas = Math.floor(totalMinutos / 60)
     const minutos = totalMinutos % 60
     return { horas, minutos, total: `${horas}h ${minutos}m` }
   })
 
+  const calcularHoras = (entrada, salida) => {
+    if (entrada === '--:--' || salida === '--:--') return '--:--'
+    const entradaLimpia = entrada.replace(' a. m.', '').replace(' p. m.', '')
+    const salidaLimpia = salida.replace(' a. m.', '').replace(' p. m.', '')
+    const [eH, eM] = entradaLimpia.split(':').map(Number)
+    const [sH, sM] = salidaLimpia.split(':').map(Number)
+    const totalMin = (sH * 60 + sM) - (eH * 60 + eM)
+    if (totalMin < 0) return '--:--'
+    const h = Math.floor(totalMin / 60)
+    const m = totalMin % 60
+    return `${h}h ${m}m`
+  }
+
   const actualizarRango = (rango) => {
     filtroRango = rango
-    const hoy = new Date('2026-03-18')
-    filtroRango = rango
+    const hoy = new Date()
     
     if (rango === 'semana') {
       const inicio = new Date(hoy)
@@ -151,6 +202,14 @@
       fechaFin = hoy.toISOString().split('T')[0]
     }
   }
+
+  function seleccionarEmpleado(emp) {
+    empleadoSeleccionado = emp
+    busqueda = ''
+    cargarHistorial(emp)
+  }
+
+  // Contenido HTML inicia aquí
 </script>
 
 <AdminSidebar active="/admin/asistencia" />
@@ -170,23 +229,29 @@
 
       <!-- Lista de empleados -->
       <div class="mt-3 max-h-60 overflow-y-auto">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {#each empleadosFiltrados as emp}
-            <button onclick={() => { empleadoSeleccionado = emp; busqueda = '' }}
-              class="text-left flex items-center gap-3 p-3 rounded-lg transition-all
-                {empleadoSeleccionado?.id === emp.id
-                  ? 'bg-primary/10 border border-primary/30 text-primary'
-                  : 'bg-slate-50 dark:bg-slate-700 border border-transparent hover:bg-slate-100 dark:hover:bg-slate-600'}">
-              <div class="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                {emp.nombre.split(' ').map(n=>n[0]).join('').slice(0,2)}
-              </div>
-              <div class="flex-1 min-w-0">
-                <p class="font-semibold text-sm line-clamp-1">{emp.nombre}</p>
-                <p class="text-xs text-slate-400">{emp.depto}</p>
-              </div>
-            </button>
-          {/each}
-        </div>
+        {#if cargandoEmpleados}
+          <div class="text-center py-4 text-slate-400">Cargando empleados...</div>
+        {:else if empleadosFiltrados.length === 0}
+          <div class="text-center py-4 text-slate-400">No hay empleados</div>
+        {:else}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {#each empleadosFiltrados as emp}
+              <button onclick={() => seleccionarEmpleado(emp)}
+                class="text-left flex items-center gap-3 p-3 rounded-lg transition-all
+                  {empleadoSeleccionado?.id === emp.id
+                    ? 'bg-primary/10 border border-primary/30 text-primary'
+                    : 'bg-slate-50 dark:bg-slate-700 border border-transparent hover:bg-slate-100 dark:hover:bg-slate-600'}">
+                <div class="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                  {emp.nombre.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="font-semibold text-sm line-clamp-1">{emp.nombre}</p>
+                  <p class="text-xs text-slate-400">{emp.activo ? 'Activo' : 'Inactivo'}</p>
+                </div>
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
     </div>
 
@@ -197,14 +262,14 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="size-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
-              {empleadoSeleccionado.nombre.split(' ').map(n=>n[0]).join('').slice(0,2)}
+              {empleadoSeleccionado.nombre.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}
             </div>
             <div>
               <h2 class="text-lg font-semibold">{empleadoSeleccionado.nombre}</h2>
-              <p class="text-sm text-slate-400">{empleadoSeleccionado.depto}</p>
+              <p class="text-sm text-slate-400">{empleadoSeleccionado.activo ? 'Activo' : 'Inactivo'}</p>
             </div>
           </div>
-          <button onclick={() => empleadoSeleccionado = null}
+          <button onclick={() => { empleadoSeleccionado = null; historialPorFecha = {} }}
             class="px-4 py-2 text-sm rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
             Limpiar
           </button>
@@ -292,20 +357,23 @@
             <span>Día</span><span>Fecha</span><span>Entrada</span><span>Salida</span><span>Hora trabajo</span><span>Estado</span>
           </div>
           <div class="divide-y divide-slate-100 dark:divide-slate-700">
-            {#each historialFiltrado as r}
-              <div class="flex flex-col lg:grid lg:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-2 lg:gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors items-start lg:items-center">
-                <p class="text-sm font-semibold">{r.dia}</p>
-                <p class="text-sm text-slate-500">{r.fecha}</p>
-                <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.entrada}</p>
-                <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.salida}</p>
-                <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{calcularHoras(r.entrada, r.salida)}</p>
-                <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
-                  {r.estado}
-                </span>
-              </div>
-            {/each}
-            {#if historialFiltrado.length === 0}
+            {#if cargandoHistorial}
+              <div class="py-12 text-center text-slate-400 text-sm">Cargando historial...</div>
+            {:else if historialFiltrado.length === 0}
               <div class="py-12 text-center text-slate-400 text-sm">Sin registros para este rango de fechas</div>
+            {:else}
+              {#each historialFiltrado as r}
+                <div class="flex flex-col lg:grid lg:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-2 lg:gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors items-start lg:items-center">
+                  <p class="text-sm font-semibold">{r.dia}</p>
+                  <p class="text-sm text-slate-500">{r.fecha}</p>
+                  <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.entrada}</p>
+                  <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{r.salida}</p>
+                  <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{calcularHoras(r.entrada, r.salida)}</p>
+                  <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
+                    {r.estado}
+                  </span>
+                </div>
+              {/each}
             {/if}
           </div>
         </div>

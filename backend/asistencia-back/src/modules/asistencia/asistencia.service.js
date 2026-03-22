@@ -22,12 +22,29 @@ export class AsistenciaService {
 
   /**
    * Registra un evento de entrada o salida.
-   * Llamado desde el módulo del escáner facial tras reconocer al empleado.
-   * @param {object} data
+   * Antes de registrar, valida que el tipo de evento sea diferente al último registrado.
+   * Entrada → Salida → Entrada (ciclo válido)
+   * @param {object} data - { empleado_id, tipo_evento, confianza, dispositivo_id, ip_publica }
    */
   async registrarEvento(data) {
     const { ok, errors } = EventoModel.validate(data)
     if (!ok) throw new AppError(errors.join(', '), 400)
+
+    // Validar que no sea el mismo tipo de evento que el anterior
+    const últimoEvento = await this.repo.obtenerÚltimoEvento(data.empleado_id)
+    
+    if (últimoEvento) {
+      const tipoAnterior = últimoEvento.tipo_evento.toLowerCase()
+      const tipoNuevo = data.tipo_evento.toLowerCase()
+      
+      if (tipoAnterior === tipoNuevo) {
+        throw new AppError(
+          `Ya registraste una ${tipoNuevo} recientemente. Necesitas registrar una ${tipoNuevo === 'entrada' ? 'salida' : 'entrada'} primero.`,
+          400
+        )
+      }
+    }
+
     return this.repo.registrarEvento(data)
   }
 
