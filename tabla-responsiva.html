@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistencia - Tabla Responsiva</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  padding: 16px;
+}
+
+.container { max-width: 1200px; margin: 0 auto; }
+
+h1 { font-size: 1.5rem; margin-bottom: 20px; color: #1e293b; }
+
+/* 📱 TABLA RESPONSIVA */
+.tabla-wrapper {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch; /* Smooth scroll en iOS */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 600px;
+}
+
+thead {
+  background: #f1f5f9;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #475569;
+  white-space: nowrap;
+}
+
+tbody tr {
+  border-bottom: 1px solid #e2e8f0;
+  transition: background-color 0.2s;
+}
+
+tbody tr:hover { background: #f8fafc; }
+
+td {
+  padding: 12px 16px;
+  font-size: 0.875rem;
+  color: #1e293b;
+}
+
+td.monospace {
+  font-family: 'Monaco', 'Courier New', monospace;
+  color: #475569;
+}
+
+td.muted {
+  color: #94a3b8;
+  text-align: center;
+}
+
+/* 🏷️ BADGES */
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-presente {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-tarde {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-ausente {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.duracion {
+  color: #4f46e5;
+  font-weight: 600;
+}
+
+/* 📱 RESPONSIVE MÓVIL */
+@media (max-width: 768px) {
+  body { padding: 12px; }
+  
+  h1 { font-size: 1.25rem; margin-bottom: 16px; }
+  
+  th, td { padding: 10px 12px; font-size: 0.8125rem; }
+  
+  table { min-width: 500px; }
+  
+  /* Mostrar icono de scroll en móvil */
+  .tabla-wrapper::after {
+    content: '← Desliza →';
+    display: block;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    padding: 8px;
+    background: #f1f5f9;
+  }
+}
+
+@media (max-width: 480px) {
+  table { min-width: 450px; }
+  
+  th, td { 
+    padding: 8px 10px; 
+    font-size: 0.75rem;
+  }
+  
+  .badge { padding: 3px 8px; font-size: 0.7rem; }
+}
+
+/* 💻 DESKTOP */
+@media (min-width: 769px) {
+  .tabla-wrapper { overflow: visible; }
+  
+  table { min-width: auto; }
+  
+  tbody tr:nth-child(even) { background: #f8fafc; }
+}
+
+/* Colores alternativos por día */
+.fila-domingo { --bg: #fef0f9; }
+.fila-lunes { --bg: #f0f9fe; }
+.fila-martes { --bg: #f0fdf4; }
+.fila-miercoles { --bg: #fef3c7; }
+.fila-jueves { --bg: #fecaca; }
+.fila-viernes { --bg: #dbeafe; }
+.fila-sabado { --bg: #f3e8ff; }
+
+@media (min-width: 769px) {
+  tr.fila-domingo td { background: var(--bg); }
+  tr.fila-lunes td { background: var(--bg); }
+  tr.fila-martes td { background: var(--bg); }
+  /* más colores... */
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📊 Registro de Asistencia</h1>
+  
+  <div class="tabla-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Día</th>
+          <th>Fecha</th>
+          <th>Entrada</th>
+          <th>Salida</th>
+          <th>Duración</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- COMPLETO (Entrada + Salida) -->
+        <tr class="fila-domingo">
+          <td><strong>Domingo</strong></td>
+          <td>2026-03-23</td>
+          <td class="monospace">09:39 p.m.</td>
+          <td class="monospace">09:40 p.m.</td>
+          <td class="duracion">1m</td>
+          <td><span class="badge badge-tarde">Tarde</span></td>
+        </tr>
+        
+        <!-- COMPLETO (Presente) -->
+        <tr class="fila-sabado">
+          <td><strong>Sábado</strong></td>
+          <td>2026-03-22</td>
+          <td class="monospace">04:45 a.m.</td>
+          <td class="monospace">04:46 a.m.</td>
+          <td class="duracion">1m</td>
+          <td><span class="badge badge-presente">Presente</span></td>
+        </tr>
+        
+        <!-- SOLO SALIDA (sin entrada) -->
+        <tr>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td class="monospace">04:51 a.m.</td>
+          <td class="duracion">0m</td>
+          <td class="muted">—</td>
+        </tr>
+        
+        <!-- COMPLETO -->
+        <tr>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td class="monospace">05:19 a.m.</td>
+          <td class="monospace">05:28 a.m.</td>
+          <td class="duracion">9m</td>
+          <td class="muted">—</td>
+        </tr>
+        
+        <!-- COMPLETO -->
+        <tr>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td class="monospace">05:30 a.m.</td>
+          <td class="monospace">05:35 a.m.</td>
+          <td class="duracion">5m</td>
+          <td class="muted">—</td>
+        </tr>
+        
+        <!-- COMPLETO -->
+        <tr>
+          <td class="muted">—</td>
+          <td class="muted">—</td>
+          <td class="monospace">05:47 a.m.</td>
+          <td class="monospace">05:58 a.m.</td>
+          <td class="duracion">11m</td>
+          <td class="muted">—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>

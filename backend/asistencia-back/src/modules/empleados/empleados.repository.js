@@ -44,6 +44,15 @@ export class EmpleadosRepository {
   }
 
   async delete(id) {
+    // Delete related attendance records first (cascade delete manually)
+    const { error: attendanceError } = await this.db
+      .from('eventos_asistencia')
+      .delete()
+      .eq('empleado_id', id)
+    
+    if (attendanceError) throw attendanceError
+
+    // Then delete the employee
     const { error } = await this.db.from(EmpleadoModel.TABLE).delete().eq('id', id)
     if (error) throw error
   }

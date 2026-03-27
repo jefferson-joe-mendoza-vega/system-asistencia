@@ -41,12 +41,6 @@
         No estás en la zona asignada. Tu dirección IP actual no coincide con las IPs autorizadas.
       </p>
 
-      <!-- IP actual -->
-      <div class="bg-slate-100 dark:bg-slate-700 rounded-lg p-3 mb-6 text-center">
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">Tu IP pública:</p>
-        <p class="font-mono text-sm text-slate-900 dark:text-white break-all">{ipNoAutorizada}</p>
-      </div>
-
       <!-- Mensajes de ayuda -->
       <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-6">
         <p class="text-xs text-blue-700 dark:text-blue-300 leading-relaxed">

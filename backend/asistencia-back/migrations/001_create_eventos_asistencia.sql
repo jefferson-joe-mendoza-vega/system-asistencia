@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS public.eventos_asistencia (
   id              UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
-  empleado_id     TEXT            NOT NULL,  -- ID del empleado (puede ser UUID o string temporal)
+  empleado_id     UUID            NOT NULL REFERENCES public.empleados(id) ON DELETE CASCADE,
   tipo_evento     VARCHAR(20)     NOT NULL DEFAULT 'entrada'
                                   CHECK(tipo_evento IN ('entrada','salida')),
   fecha_hora      TIMESTAMP       NOT NULL DEFAULT now(),

@@ -450,39 +450,64 @@
 
         <!-- Tabla de historial -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden">
-          <div class="hidden lg:grid grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-4 px-5 py-3 bg-slate-50 dark:bg-slate-700/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>Día</span><span>Fecha</span><span>Entrada</span><span>Salida</span><span>Horas Trabajadas</span><span>Estado</span>
-          </div>
-          <div class="divide-y divide-slate-100 dark:divide-slate-700">
-            {#if cargandoHistorial}
-              <div class="py-12 text-center text-slate-400 text-sm">Cargando historial...</div>
-            {:else if historialFiltrado.length === 0}
-              <div class="py-12 text-center text-slate-400 text-sm">Sin registros para este rango de fechas</div>
-            {:else}
-              {#each historialFiltrado as r, idx}
-                {#each r.ciclos as ciclo, cicloIdx}
-                  <div class="flex flex-col lg:grid lg:grid-cols-[1.5fr_1fr_1.5fr_1.5fr_1.5fr_1fr] gap-2 lg:gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors items-start lg:items-center">
-                    {#if cicloIdx === 0}
-                      <p class="text-sm font-semibold">{r.dia}</p>
-                      <p class="text-sm text-slate-500">{r.fecha}</p>
-                    {:else}
-                      <p class="text-sm text-slate-400">-</p>
-                      <p class="text-sm text-slate-400">-</p>
-                    {/if}
-                    <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{ciclo.entrada || '--:--'}</p>
-                    <p class="text-sm font-mono text-slate-600 dark:text-slate-300">{ciclo.salida || '--:--'}</p>
-                    <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{calcularHorasCiclo(ciclo.entrada, ciclo.salida)}</p>
-                    {#if cicloIdx === 0}
-                      <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
-                        {r.estado}
-                      </span>
-                    {:else}
-                      <span class="text-sm text-slate-400">-</span>
-                    {/if}
-                  </div>
-                {/each}
-              {/each}
-            {/if}
+          <!-- Tabla HTML Responsiva -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-100 dark:border-slate-700">
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Día</th>
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Fecha</th>
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Entrada</th>
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Salida</th>
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Horas Trabajadas</th>
+                  <th class="px-5 py-3 text-left font-bold text-slate-400 uppercase tracking-wider text-[11px]">Estado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                {#if cargandoHistorial}
+                  <tr>
+                    <td colspan="6" class="py-12 text-center text-slate-400 text-sm">Cargando historial...</td>
+                  </tr>
+                {:else if historialFiltrado.length === 0}
+                  <tr>
+                    <td colspan="6" class="py-12 text-center text-slate-400 text-sm">Sin registros para este rango de fechas</td>
+                  </tr>
+                {:else}
+                  {#each historialFiltrado as r, idx}
+                    {#each r.ciclos as ciclo, cicloIdx}
+                      <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+                        <td class="px-5 py-4 text-slate-900 dark:text-slate-100 font-semibold">
+                          {#if cicloIdx === 0}
+                            <span>{r.dia}</span>
+                          {:else}
+                            <span class="text-slate-400">—</span>
+                          {/if}
+                        </td>
+                        <td class="px-5 py-4 text-slate-500 dark:text-slate-400">
+                          {#if cicloIdx === 0}
+                            <span>{r.fecha}</span>
+                          {:else}
+                            <span class="text-slate-400">—</span>
+                          {/if}
+                        </td>
+                        <td class="px-5 py-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">{ciclo.entrada || '—'}</td>
+                        <td class="px-5 py-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">{ciclo.salida || '—'}</td>
+                        <td class="px-5 py-4 font-semibold text-indigo-600 dark:text-indigo-400">{calcularHorasCiclo(ciclo.entrada, ciclo.salida)}</td>
+                        <td class="px-5 py-4">
+                          {#if cicloIdx === 0}
+                            <span class="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full capitalize {badge(r.estado)}">
+                              {r.estado}
+                            </span>
+                          {:else}
+                            <span class="text-slate-400">—</span>
+                          {/if}
+                        </td>
+                      </tr>
+                    {/each}
+                  {/each}
+                {/if}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

@@ -93,103 +93,55 @@ export class AsistenciaRepository {
   }
 
   /**
-   * Busca el empleado más similar por embedding facial
-   * Calcula similitud de coseno en JavaScript
+   * Busca el empleado más similar por embedding facial usando pgvector
+   * PgVector calcula la similitud de coseno directamente en SQL (mucho más rápido)
    */
   async buscarEmpleadoPorEmbedding(embedding) {
-    // 1️⃣ Obtener todos los embeddings de empleados desde datos_faciales
-    const { data: registros, error: fetchError } = await this.db
-      .from('datos_faciales')
-      .select('empleado_id, face_embedding')
+    if (!Array.isArray(embedding) || embedding.length !== 128) {
+      throw new Error('Embedding inválido: debe ser un array de 128 valores')
+    }
+
+    // Llamar a función RPC en Supabase que usa pgvector
+    const { data, error } = await this.db
+      .rpc('buscar_empleado_similar', {
+        p_embedding: embedding
+      })
     
-    if (fetchError) {
-      console.error('❌ Error obtener embeddings:', fetchError)
-      throw fetchError
+    if (error) {
+      console.error('❌ Error en pgvector:', error)
+      throw error
     }
 
-    // Filtrar registros sin embedding (en lugar de hacerlo en BD)
-    const registrosConEmbedding = (registros || []).filter(r => r.face_embedding !== null)
-
-    if (registrosConEmbedding.length === 0) {
-      return { empleado_id: null, nombre: null, confianza: 0, razon: 'No hay empleados registrados' }
-    }
-
-    // 2️⃣ Función para calcular similitud de coseno
-    const cosineSimilarity = (a, b) => {
-      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-        return 0
-      }
-      let dotProduct = 0, magA = 0, magB = 0
-      for (let i = 0; i < a.length; i++) {
-        dotProduct += a[i] * b[i]
-        magA += a[i] * a[i]
-        magB += b[i] * b[i]
-      }
-      magA = Math.sqrt(magA)
-      magB = Math.sqrt(magB)
-      if (magA === 0 || magB === 0) return 0
-      return dotProduct / (magA * magB)
-    }
-
-    // 3️⃣ Calcular similitud con cada embedding y encontrar el mejor
-    let mejorEmpleadoId = null
-    let mejorConfianza = -1
-    const umbralMinimo = 0.7
-
-    for (const reg of registrosConEmbedding) {
-      let storedEmbedding = reg.face_embedding
-      
-      // Si es string (JSON), parsear
-      if (typeof storedEmbedding === 'string') {
-        try {
-          storedEmbedding = JSON.parse(storedEmbedding)
-        } catch (e) {
-          console.warn(`⚠️ No se pudo parsear embedding de ${reg.empleado_id}`)
-          continue
-        }
-      }
-
-      // Si es array, calcular similitud
-      if (Array.isArray(storedEmbedding) && storedEmbedding.length === 128) {
-        const similitud = cosineSimilarity(embedding, storedEmbedding)
-        
-        if (similitud > mejorConfianza) {
-          mejorConfianza = similitud
-          mejorEmpleadoId = reg.empleado_id
-        }
-      }
-    }
-
-    // 4️⃣ Si no encontramos coincidencia, retornar error
-    if (!mejorEmpleadoId || mejorConfianza < umbralMinimo) {
+    // Si no hay resultado, retornar null
+    if (!data || data.length === 0) {
       return { 
         empleado_id: null, 
         nombre: null, 
-        confianza: mejorConfianza, 
-        razon: `Confianza insuficiente: ${(Math.max(0, mejorConfianza) * 100).toFixed(1)}%` 
+        confianza: 0, 
+        razon: 'No hay empleados registrados' 
       }
     }
 
-    // 5️⃣ Obtener datos del empleado
-    const { data: emp, error: empError } = await this.db
-      .from('empleados')
-      .select('id, nombre')
-      .eq('id', mejorEmpleadoId)
-      .single()
-    
-    if (empError || !emp) {
+    const resultado = data[0]
+    const similitud = resultado.similitud
+
+    // Umbral mínimo de confianza (70%)
+    const umbralMinimo = 0.7
+
+    if (similitud < umbralMinimo) {
       return { 
-        empleado_id: mejorEmpleadoId, 
-        nombre: 'Desconocido', 
-        confianza: mejorConfianza 
+        empleado_id: null, 
+        nombre: null, 
+        confianza: similitud, 
+        razon: `Confianza insuficiente: ${(similitud * 100).toFixed(1)}%` 
       }
     }
 
-    console.log(`✅ Empleado identificado: ${emp.nombre} (similitud: ${(mejorConfianza * 100).toFixed(1)}%)`)
+    console.log(`✅ Empleado identificado: ${resultado.nombre} (similitud: ${(similitud * 100).toFixed(1)}%)`)
     return { 
-      empleado_id: emp.id, 
-      nombre: emp.nombre, 
-      confianza: mejorConfianza 
+      empleado_id: resultado.empleado_id, 
+      nombre: resultado.nombre, 
+      confianza: similitud 
     }
   }
 

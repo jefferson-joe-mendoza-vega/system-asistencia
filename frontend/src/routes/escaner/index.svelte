@@ -443,36 +443,30 @@
       }
     };
 
-    // 🎯 LOOP SEPARADO PARA EMOCIONES (cada 300ms) para evitar conflictos WebGL
-    let emotionInterval = null;
-    let lastLockChangeTime = 0;
-    const LOCK_COOLDOWN = 500; // ms - evita oscilaciones rápidas
-    
-    const startEmotionDetection = () => {
-      if(!emotionInterval) {
-        console.log('▶️ Iniciando detección de emociones...');
-        emotionInterval = setInterval(() => {
-          checkEmotion();
-        }, 300); // Detectar emociones cada 300ms
+    // 🎯 FUNCIÓN PARA PROCESAR EMBEDDING DE IMAGEN SUBIDA
+    window._processEmbeddingForRegistration = async (embedding) => {
+      if (yaRegistrado) {
+        console.warn('⚠️ Ya se está procesando un evento');
+        return;
       }
-    };
-    
-    const stopEmotionDetection = () => {
-      if(emotionInterval) {
-        console.log('⏸️ Deteniendo detección de emociones');
-        clearInterval(emotionInterval);
-        emotionInterval = null;
+
+      if (!embedding || embedding.length !== 128) {
+        mostrarMensajeError('❌ Embedding inválido');
+        return;
       }
-    };
-    
-    // ✅ Función con debounce para cambiar estado de lock
-    const setLockedState = (newState) => {
-      const now = Date.now();
-      if (now - lastLockChangeTime > LOCK_COOLDOWN) {
-        lastLockChangeTime = now;
-        return true; // Permitir cambio
+
+      console.log('📤 Procesando embedding de imagen subida...');
+      embeddingCapturado = embedding;
+      yaRegistrado = false;
+
+      // Seguir flujo normal de registro
+      try {
+        registrarYVolverAInicio();
+      } catch (error) {
+        console.error('❌ Error en registro:', error);
+        embeddingCapturado = null;
+        yaRegistrado = false;
       }
-      return false; // Denegar cambio (cooldown activo)
     };
 
     // ✅ Mover byId aquí para que sea accesible desde setEmocion/checkEmotion
@@ -536,64 +530,36 @@
       lastEmoKey = '';
     }
 
-    function checkEmotion() {
-      // 🎯 Chequear directamente si window.faceapi está disponible
-      if(!window.faceapi) {
-        console.debug('⚠️ window.faceapi no disponible');
-        return;
-      }
-      
-      // Obtener video dinámicamente
-      const vid = byId('v');
-      if(!vid || vid.videoHeight === 0 || vid.readyState < 2) {
-        console.debug('⚠️ Video no listo:', { vid: !!vid, height: vid?.videoHeight, ready: vid?.readyState });
-        return;
-      }
+    let faceApiLoaded = false;
+    let detectingEmo = false;
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+    
+    // Cargar modelos de face-api
+    Promise.all([
+      window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      window.faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+    ]).then(() => {
+      faceApiLoaded = true;
+      console.log('✅ Modelos de face-api cargados correctamente');
+    }).catch(e => {
+      console.error('❌ Error cargando modelos:', e);
+    });
 
-      console.debug('🔄 checkEmotion ejecutándose...');
-
-      try{
-        // Detectar caras y sus expresiones
-        window.faceapi
-          .detectAllFaces(vid, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 }))
-          .withFaceExpressions()
-          .then(faces => {
-            console.debug('📍 Resultado de detección:', { faces: faces?.length || 0 });
-            
-            if(faces && faces.length > 0 && faces[0].expressions) {
-              // Obtener la emoción con mayor confianza
-              const expressions = faces[0].expressions;
-              
-              console.log('📊 Expresiones detectadas:', Object.entries(expressions).map(([k,v]) => `${k}:${(v*100).toFixed(0)}%`).join(', '));
-              
-              const entries = Object.entries(expressions);
-              
-              if(entries.length > 0) {
-                // Encontrar la emoción con mayor score
-                const [emotion, confidence] = entries.reduce((max, current) => 
-                  current[1] > max[1] ? current : max
-                );
-                
-                console.log(`⭐ Emoción ganadora: ${emotion} (${(confidence*100).toFixed(0)}%)`);
-                
-                if(confidence > 0.1) {
-                  console.log(`😊 Mostrando emoción: ${emotion} (${(confidence*100).toFixed(0)}%)`);
-                  setEmocion(emotion, confidence);
-                } else {
-                  clearEmocion();
-                }
-              }
-            }
-            else {
-              clearEmocion();
-            }
-          })
-          .catch(e => {
-            console.debug('❌ Error en detectAllFaces:', e.message);
-          });
+    async function checkEmotion() {
+      if(!faceApiLoaded || detectingEmo || !byId('v') || byId('v').readyState < 2) return;
+      detectingEmo = true;
+      try {
+        const faces = await window.faceapi.detectAllFaces(byId('v'), new window.faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 })).withFaceExpressions();
+        if(faces.length) {
+          const s = Object.entries(faces[0].expressions).sort((a,b) => b[1] - a[1]);
+          setEmocion(s[0][0], s[0][1]);
+        } else {
+          clearEmocion();
+        }
       } catch(e) {
-        console.debug('⚠️ Error en checkEmotion try-catch:', e.message);
+        console.debug('Emoción error:', e.message);
       }
+      detectingEmo = false;
     }
 
     // Leer tipo de evento (entrada/salida) del URL si viene desde inicio
@@ -788,7 +754,6 @@
             locked = true; cb.classList.add('locked'); setS('locked', 'ROSTRO_DETECTADO');
             fl.classList.remove('pop'); void fl.offsetWidth; fl.classList.add('pop');
             buildActive = true; buildProgress = 0; buildScanY = 0; buildStartTime = performance.now();
-            startEmotionDetection(); // 🎯 Iniciar detección de emociones cuando comienza el escaneo
             initAudio(); playBuildSound();
           }
 
@@ -843,7 +808,8 @@
           const bi = byId('blink-icon');
           if(!ojoCerrado && bi) bi.textContent = '👁️';
 
-          // 🎯 checkEmotion ya se ejecuta en un loop separado - no llamar aquí
+          // 🎯 Llamar detección de emociones (como en HTML funcional)
+          checkEmotion();
           const d1=byId('d1'), d2=byId('d2'), d3=byId('d3');
           if(d1) d1.textContent = String(lm.length).padStart(4, '0');
           if(d2) d2.textContent = (cx >= .5 ? '+' : '') + (((cx - .5) * 90).toFixed(1)) + '°';
@@ -852,22 +818,29 @@
 
           drawMesh(lm, buildScanY, buildProgress);
         } else {
-          // Solo cambiar locked a false si pasó el cooldown
-          if(locked && setLockedState(false)) {
+          if(locked) {
             locked = false; webVisible = false; buildActive = false; buildProgress = 0; scanInProgress = false;
-            stopEmotionDetection(); // 🎯 Detener emociones cuando se pierde el rostro o termina el escaneo
             cb.classList.remove('locked'); setS('scanning', 'BUSCANDO_SEÑAL');
+            clearEmocion();
           }
-          pushG(0, Math.max(0, gD[0][GL-1] - 4));
-          const els = [byId('d1'),byId('d2'),byId('d3')], vals = ['0000','+0.0°','+0.0°'];
-          els.forEach((el,i) => { if(el) el.textContent = vals[i] });
-          clearEmocion();
         }
         ctx.restore(); frames++; drawG(0);
       });
 
       async function boot() {
         const btn = byId('btn'); if(btn) btn.disabled = true;
+        
+        // Verificar que los elementos existan
+        if (!vid || !cvs) {
+          console.error('❌ Elementos de video no encontrados');
+          if(btn) { btn.disabled = false; btn.textContent = '⚠ ERROR CRÍTICO'; }
+          setS('standby', 'ERROR_CRÍTICO');
+          return;
+        }
+
+        // Reinicializar elemento video (evita cachés)
+        vid.srcObject = null;
+
         let w = 0, id = setInterval(() => { 
           w = Math.min(100, w + Math.random() * 8 + 2); 
           const bb = byId('bb'); if(bb) bb.style.width = w + '%'; 
@@ -887,8 +860,28 @@
           }, 500);
           setS('scanning', 'BUSCANDO_SEÑAL'); if(btn) btn.textContent = '■ ENLACE ACTIVO';
         } catch(e) {
-          if(btn) { btn.disabled = false; btn.textContent = '⚠ REINTENTAR'; }
+          console.error('❌ Error al inicializar cámara:', {
+            name: e.name,
+            message: e.message,
+            code: e.code,
+            error: e
+          });
+          
+          let mensajeError = '⚠ ERROR';
+          if (e.name === 'NotReadableError' || e.message.includes('NotReadableError')) {
+            mensajeError = '⚠ CÁMARA NO DISPONIBLE';
+          } else if (e.name === 'NotAllowedError' || e.message.includes('Permission')) {
+            mensajeError = '⚠ PERMISO DENEGADO';
+          } else if (e.name === 'NotFoundError') {
+            mensajeError = '⚠ SIN CÁMARA';
+          }
+          
+          if(btn) { 
+            btn.disabled = false; 
+            btn.textContent = mensajeError + ' REINTENTAR'; 
+          }
           setS('standby', 'ERROR_CRÍTICO');
+          mostrarMensajeError(e.message || 'Error al acceder a la cámara');
         }
       }
 
@@ -913,14 +906,27 @@
     embeddingCapturado = null;
     yaRegistrado = false;
     
-    // Limpiar cámara
+    // Parar cámara correctamente
     if (window._globalCam) {
       try {
         window._globalCam.stop();
-        window._globalCam = null;
+        console.log('✅ Cámara detenida correctamente');
       } catch (e) {
-        console.debug('Error stopping camera:', e.message);
+        console.debug('Error deteniendo cámara:', e.message);
+      } finally {
+        window._globalCam = null;
       }
+    }
+    
+    // Limpiar tracks de video
+    const vid = document.getElementById('v');
+    if (vid && vid.srcObject) {
+      const tracks = vid.srcObject.getTracks();
+      tracks.forEach(track => {
+        track.stop();
+        console.log('✅ Track de video detenido:', track.label);
+      });
+      vid.srcObject = null;
     }
   });
 </script>
